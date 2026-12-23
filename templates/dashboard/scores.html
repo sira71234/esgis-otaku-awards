@@ -1,0 +1,166 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Scores & classements — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+{% if locked %}
+  <div class="locked-panel">
+    <span class="locked-panel__icon">{% icon "lock" %}</span>
+    <h2>Scores verrouillés</h2>
+    <p>
+      Les classements et les scores détaillés sont réservés au super admin pendant le vote.
+      En tant qu'admin, tu pourras les consulter dès que le vote sera clôturé.
+      Le vote se termine le {{ edition.closes_at|date:"j F Y à H:i" }}.
+    </p>
+    <div class="dash-actions" style="justify-content:center">
+      <a class="btn btn--wine" href="{% url 'dashboard:overview' %}">{% icon "chart" %} Vue d'ensemble</a>
+      <a class="btn btn--outline" href="{% url 'dashboard:participation' %}">{% icon "activity" %} Participation</a>
+    </div>
+  </div>
+{% else %}
+  <div class="dash-page-intro">
+    <p class="dash-page-intro__text">
+      Score final = <strong>65 %</strong> du score des membres internes + <strong>35 %</strong> du score du public externe.
+      Si un seul groupe a voté, son score est utilisé ; en cas d'égalité, le score interne départage, puis l'externe, puis l'ordre alphabétique.
+    </p>
+    <div class="dash-actions">
+      {% if live_preview %}
+        <span class="pill pill--vermilion">{% icon "eye" %} Aperçu en direct</span>
+      {% elif published %}
+        <span class="pill pill--ok">{% icon "check-circle" %} Palmarès publié</span>
+      {% else %}
+        <span class="pill pill--dark">{% icon "lock" %} Vote clôturé</span>
+      {% endif %}
+      <a class="btn btn--outline btn--sm" href="{% url 'dashboard:schedule' %}">{% icon "calendar" %} Horaires</a>
+    </div>
+  </div>
+
+  {% if live_preview %}
+    <div class="notice notice--warn" style="margin-bottom:1rem">
+      {% icon "eye" %}
+      <div>
+        <strong>Aperçu confidentiel réservé au super admin.</strong>
+        Le vote est encore {{ state_label|lower }} : ces scores sont calculés en direct et ne doivent pas être partagés avant la clôture et la publication officielle du palmarès.
+      </div>
+    </div>
+  {% endif %}
+
+  {% if categories %}
+    <nav class="dash-chips" aria-label="Catégories" style="margin-bottom:1rem">
+      {% for category in categories %}
+        <a class="dash-chip" href="#score-{{ category.slug }}">{{ category.name }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  {% for score in scores %}
+    <article class="dash-card score-card" id="score-{{ score.category.slug }}">
+      <header class="score-card__head">
+        <div class="score-card__title">
+          <span class="score-card__kanji kanji" aria-hidden="true">{{ score.category.kanji|default:score.category.group_kanji }}</span>
+          <div>
+            <h2 class="score-card__name">{{ score.category.name }}</h2>
+            <div class="score-card__meta">
+              <span>{{ score.category.group_label }}</span>
+              <span>·</span>
+              <span>{{ score.total_votes }} classement{{ score.total_votes|pluralize }}</span>
+              <span>·</span>
+              <span>{{ score.internal_total }} interne{{ score.internal_total|pluralize }}</span>
+              <span>·</span>
+              <span>{{ score.external_total }} externe{{ score.external_total|pluralize }}</span>
+            </div>
+          </div>
+        </div>
+        {% if score.has_votes %}
+          <span class="pill pill--wine">{% icon "trophy" %} {% if score.leader.is_tie %}Ex æquo{% else %}Leader{% endif %} : {{ score.leader.nominee.name }}</span>
+        {% else %}
+          <span class="pill pill--dark">Aucun vote</span>
+        {% endif %}
+      </header>
+
+      {% if score.has_votes %}
+        <div class="score-legend">
+          <span class="score-legend__item"><span class="score-legend__dot"></span> Interne (65 %)</span>
+          <span class="score-legend__item"><span class="score-legend__dot score-legend__dot--external"></span> Externe (35 %)</span>
+          <span class="score-legend__item"><span class="score-legend__dot score-legend__dot--final"></span> Score final</span>
+          {% if not score.internal_total or not score.external_total %}
+            <span class="score-legend__item">Poids renormalisés : un seul groupe a voté.</span>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="score-list">
+        {% for row in score.rows %}
+          <div class="score-row {% if row.is_winner %}score-row--winner{% endif %}">
+            <span class="score-row__rank">{{ row.rank }}</span>
+            <span class="score-row__thumb"><img src="{{ row.nominee.image_url }}" alt="" loading="lazy"></span>
+            <div class="score-row__main">
+              <div class="score-row__name">
+                {% if row.is_winner %}{% icon "crown" %}{% endif %}
+                <span>{{ row.nominee.name }}</span>
+                {% if row.is_tie %}<span class="pill pill--gold">Ex æquo</span>{% endif %}
+                {% if row.nominee.subtitle %}<span class="tiny muted" style="font-weight:500">· {{ row.nominee.subtitle }}</span>{% endif %}
+              </div>
+              <div class="score-bars">
+                <div class="score-bar">
+                  <span class="score-bar__label">Interne</span>
+                  <span class="score-bar__track"><span class="score-bar__fill" style="width: {{ row.internal_pct|bar_width }}%"></span></span>
+                  <span class="score-bar__value">{{ row.internal_pct|pct }}</span>
+                </div>
+                <div class="score-bar">
+                  <span class="score-bar__label">Externe</span>
+                  <span class="score-bar__track"><span class="score-bar__fill score-bar__fill--external" style="width: {{ row.external_pct|bar_width }}%"></span></span>
+                  <span class="score-bar__value">{{ row.external_pct|pct }}</span>
+                </div>
+                <div class="score-bar">
+                  <span class="score-bar__label">Final</span>
+                  <span class="score-bar__track"><span class="score-bar__fill score-bar__fill--final" style="width: {{ row.final_pct|bar_width }}%"></span></span>
+                  <span class="score-bar__value">{{ row.final_pct|pct }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="score-row__final">
+              <strong>{% if score.has_votes %}{{ row.final_pct|pct }}{% else %}—{% endif %}</strong>
+              <span>{{ row.internal_points }} pts int. · {{ row.external_points }} pts ext.</span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      {% if not score.has_votes %}
+        <div class="dash-card__foot">
+          <span>Aucun vote exprimé dans cette catégorie : tous les scores sont à 0 et aucun vainqueur n'est désigné.</span>
+        </div>
+      {% else %}
+        <div class="dash-card__foot">
+          <span>
+            {% if score.leader.is_tie %}
+              Égalité parfaite en tête : les nominés partagent la première place.
+            {% else %}
+              Vainqueur provisoire : {{ score.leader.nominee.name }} avec {{ score.leader.final_pct|pct }}.
+            {% endif %}
+          </span>
+          <a class="link-arrow" href="{% url 'awards:category' score.category.slug %}" target="_blank" rel="noopener">Voir la catégorie {% icon "external" %}</a>
+        </div>
+      {% endif %}
+    </article>
+  {% empty %}
+    <div class="empty-state">
+      <span class="empty-state__icon">{% icon "trophy" %}</span>
+      <h3>Aucune catégorie prête</h3>
+      <p>Les scores apparaîtront ici dès qu'au moins une catégorie active comptera entre 4 et 15 nominés.</p>
+      <a class="btn btn--wine" href="{% url 'dashboard:categories' %}">Gérer les catégories</a>
+    </div>
+  {% endfor %}
+
+  <div class="notice notice--info" style="margin-top:1rem">
+    {% icon "info" %}
+    <div>
+      <strong>Rappel du calcul.</strong>
+      Dans une catégorie de N nominés, la 1re place vaut N points, la 2e N-1, etc. Pour chaque groupe : score (%) = points obtenus ÷ (N × nombre de votants du groupe dans la catégorie) × 100.
+      Les scores sont recalculés automatiquement dès qu'un classement est modifié ou qu'un profil interne/externe est corrigé.
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

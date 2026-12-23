@@ -1,0 +1,264 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Participation & contrôle — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Suis la mobilisation en direct : inscrits, votants effectifs par profil, rythme des votes et pics inhabituels.
+    Seules des statistiques agrégées sont affichées — le contenu des bulletins reste secret.
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:accounts' %}">{% icon "users" %} Comptes</a>
+    <a class="btn btn--wine btn--sm" href="{% url 'dashboard:scores' %}">{% icon "trophy" %} Scores</a>
+  </div>
+</div>
+
+<div class="kpi-grid kpi-grid--4" style="margin-bottom:1rem">
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon">{% icon "users" %}</span>
+      <span class="pill pill--wine">Inscrits</span>
+    </div>
+    <span class="kpi__label">Comptes votants</span>
+    <span class="kpi__value">{{ stats.registered_total }}</span>
+    <span class="kpi__hint"><strong>{{ stats.registered_internal }}</strong> internes · <strong>{{ stats.registered_external }}</strong> externes</span>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--vermilion">{% icon "vote" %}</span>
+      <span class="pill pill--ok">{{ stats.participation_rate|pct }}</span>
+    </div>
+    <span class="kpi__label">Taux de participation</span>
+    <span class="kpi__value">{{ stats.voters_who_voted }}<small>/ {{ stats.registered_total }}</small></span>
+    <span class="kpi__hint">Votants ayant exprimé au moins un choix</span>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--gold">{% icon "chart" %}</span>
+      <span class="pill pill--warn">{{ stats.internal_share|pct }} internes</span>
+    </div>
+    <span class="kpi__label">Votes exprimés</span>
+    <span class="kpi__value">{{ stats.total_votes }}</span>
+    <span class="kpi__hint">Toutes catégories confondues</span>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--ok">{% icon "sparkles" %}</span>
+      <span class="pill pill--ok">{{ per_category_sorted|length }} suivie{{ per_category_sorted|length|pluralize }}</span>
+    </div>
+    <span class="kpi__label">Catégories actives prêtes</span>
+    <span class="kpi__value">{{ per_category_sorted|length }}</span>
+    <span class="kpi__hint">Catégories ouvertes au vote et complètes</span>
+  </div>
+</div>
+
+<div class="dash-grid dash-grid--sidebar">
+  <div class="dash-stack">
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "activity" %} Votes par jour</div>
+          <div class="dash-card__sub">Depuis l'ouverture du vote — pic quotidien : {{ stats.daily_max }} vote{{ stats.daily_max|pluralize }}</div>
+        </div>
+        <span class="pill pill--wine">{{ stats.total_votes }} au total</span>
+      </div>
+      <div class="dash-card__body">
+        <div class="bar-chart" role="img" aria-label="Nombre de votes par jour">
+          {% for day in stats.daily %}
+            <div class="bar-chart__col" title="{{ day.date|date:'j F Y' }} : {{ day.count }} vote{{ day.count|pluralize }}">
+              <span class="bar-chart__value">{{ day.count }}</span>
+              <span class="bar-chart__track"><span class="bar-chart__bar" style="height: {{ day.height }}%"></span></span>
+              <span class="bar-chart__label">{{ day.label }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <p class="chart-caption">
+          Fenêtre d'ouverture : {{ edition.opens_at|date:"j F Y à H:i" }} → {{ edition.closes_at|date:"j F Y à H:i" }}.
+          {% if is_vote_open %}Le vote est actuellement ouvert.{% elif is_vote_upcoming %}Le vote n'a pas encore commencé.{% else %}Le vote est clôturé.{% endif %}
+        </p>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "users" %} Répartition par profil</div>
+          <div class="dash-card__sub">Inscriptions et votants effectifs, internes vs externes</div>
+        </div>
+      </div>
+      <div class="dash-card__body">
+        <div class="split-stat">
+          <div class="split-row">
+            <div class="split-row__head">
+              <span class="split-row__label">Inscrits internes</span>
+              <span class="split-row__value">{{ stats.registered_internal }} <span>/ {{ stats.registered_total }}</span></span>
+            </div>
+            <div class="progress"><div class="progress__fill" style="width: {% if stats.registered_total %}{{ stats.registered_internal|div:stats.registered_total|mul:100|bar_width }}{% else %}0{% endif %}%"></div></div>
+          </div>
+          <div class="split-row split-row--external">
+            <div class="split-row__head">
+              <span class="split-row__label">Inscrits externes</span>
+              <span class="split-row__value">{{ stats.registered_external }} <span>/ {{ stats.registered_total }}</span></span>
+            </div>
+            <div class="progress"><div class="progress__fill" style="width: {% if stats.registered_total %}{{ stats.registered_external|div:stats.registered_total|mul:100|bar_width }}{% else %}0{% endif %}%"></div></div>
+          </div>
+          <div class="split-row">
+            <div class="split-row__head">
+              <span class="split-row__label">Votants internes</span>
+              <span class="split-row__value">{{ stats.voted_internal }} <span>/ {{ stats.registered_internal }}</span></span>
+            </div>
+            <div class="progress"><div class="progress__fill" style="width: {% if stats.registered_internal %}{{ stats.voted_internal|div:stats.registered_internal|mul:100|bar_width }}{% else %}0{% endif %}%"></div></div>
+          </div>
+          <div class="split-row split-row--external">
+            <div class="split-row__head">
+              <span class="split-row__label">Votants externes</span>
+              <span class="split-row__value">{{ stats.voted_external }} <span>/ {{ stats.registered_external }}</span></span>
+            </div>
+            <div class="progress"><div class="progress__fill" style="width: {% if stats.registered_external %}{{ stats.voted_external|div:stats.registered_external|mul:100|bar_width }}{% else %}0{% endif %}%"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "sparkles" %} Votes par catégorie</div>
+          <div class="dash-card__sub">Volume et couverture des votants inscrits</div>
+        </div>
+        <span class="pill pill--wine">{{ stats.total_votes }} vote{{ stats.total_votes|pluralize }}</span>
+      </div>
+      <div class="dash-card__body">
+        {% if per_category_sorted %}
+          <div class="hbar-list">
+            {% for item in per_category_sorted %}
+              <div class="hbar-row">
+                <span class="hbar-row__name">{{ item.category.name }}</span>
+                <span class="hbar-row__value">{{ item.votes }} vote{{ item.votes|pluralize }} · {{ item.internal }} int. / {{ item.external }} ext. · {{ item.coverage|pct }}</span>
+                <div class="progress"><div class="progress__fill" style="width: {{ item.coverage|bar_width }}%"></div></div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted tiny">Aucune catégorie active et prête pour le moment. Complète les catégories dans « Catégories &amp; nominés ».</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "clock" %} Activité par heure</div>
+          <div class="dash-card__sub">Cumul des votes sur les 24 heures de la journée (heure locale)</div>
+        </div>
+      </div>
+      <div class="dash-card__body">
+        <div class="bar-chart bar-chart--hour" role="img" aria-label="Votes par heure de la journée">
+          {% for hour in stats.hour_hist %}
+            <div class="bar-chart__col {% if hour.count and hour.count == hour_peak %}bar-chart__col--peak{% endif %}" title="{{ hour.label }} : {{ hour.count }} vote{{ hour.count|pluralize }}">
+              <span class="bar-chart__value">{{ hour.count|default_if_none:0 }}</span>
+              <span class="bar-chart__track"><span class="bar-chart__bar" style="height: {{ hour.height }}%"></span></span>
+              <span class="bar-chart__label">{{ hour.label }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <p class="chart-caption">Le pic horaire est surligné en doré. Les heures sont agrégées depuis l'ouverture du vote.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="dash-stack">
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "flame" %} Pics inhabituels</div>
+          <div class="dash-card__sub">Heures dont le volume dépasse nettement la moyenne</div>
+        </div>
+        {% if spikes %}<span class="pill pill--warn">{{ spikes|length }} détecté{{ spikes|length|pluralize }}</span>{% endif %}
+      </div>
+      <div class="dash-card__body">
+        {% if spikes %}
+          <div class="spike-grid">
+            {% for spike in spikes %}
+              <div class="spike-card">
+                <span class="spike-card__icon">{% icon "alert" %}</span>
+                <div class="spike-card__body">
+                  <div class="spike-card__title">{{ spike.count }} votes le {{ spike.date_label }} · {{ spike.hour_label }}</div>
+                  <div class="spike-card__text">
+                    {{ spike.distinct_voters }} votant{{ spike.distinct_voters|pluralize }} distinct{{ spike.distinct_voters|pluralize }} sur cette heure.
+                    À vérifier dans la liste des comptes si le volume te paraît suspect.
+                  </div>
+                  <div class="spike-card__pills">
+                    <span class="spike-card__pill">{{ spike.ratio|floatformat:1 }}× la moyenne horaire</span>
+                    <span class="spike-card__pill">{{ spike.share|pct }} des votes</span>
+                    <span class="spike-card__pill">{{ spike.distinct_voters }} compte{{ spike.distinct_voters|pluralize }}</span>
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="notice notice--success">
+            {% icon "check-circle" %}
+            <div><strong>Rien d'anormal.</strong> Aucun pic de votes inhabituel n'a été détecté pour l'instant.</div>
+          </div>
+        {% endif %}
+      </div>
+      <div class="dash-card__foot">
+        <span>Seuil calculé sur la moyenne horaire et l'écart-type.</span>
+        <a class="link-arrow" href="{% url 'dashboard:accounts' %}?tab=voters">Voir les votants {% icon "arrow-right" %}</a>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div class="dash-card__title">{% icon "shield" %} Confidentialité des bulletins</div>
+      </div>
+      <div class="dash-card__body">
+        <div class="notice notice--wine" style="align-items:flex-start">
+          {% icon "lock" %}
+          <div>
+            <strong>Le secret du vote est garanti.</strong>
+            Cette page n'affiche que des totaux agrégés. À aucun moment l'interface ne révèle pour quel nominé un compte a voté. Les scores ne sont visibles par les admins qu'après la clôture du vote.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div class="dash-card__title">{% icon "link" %} Raccourcis</div>
+      </div>
+      <div class="dash-card__body">
+        <div class="quick-tiles">
+          <a class="quick-tile" href="{% url 'dashboard:accounts' %}">
+            <span class="quick-tile__icon">{% icon "users" %}</span>
+            <span class="quick-tile__title">Comptes</span>
+            <span class="quick-tile__hint">Rechercher, corriger, bloquer</span>
+          </a>
+          <a class="quick-tile" href="{% url 'dashboard:scores' %}">
+            <span class="quick-tile__icon">{% icon "trophy" %}</span>
+            <span class="quick-tile__title">Scores &amp; classements</span>
+            <span class="quick-tile__hint">Barème 65/35</span>
+          </a>
+          <a class="quick-tile" href="{% url 'dashboard:journal' %}">
+            <span class="quick-tile__icon">{% icon "clock" %}</span>
+            <span class="quick-tile__title">Journal d'activité</span>
+            <span class="quick-tile__hint">Tracer les actions</span>
+          </a>
+          <a class="quick-tile" href="{% url 'dashboard:categories' %}">
+            <span class="quick-tile__icon">{% icon "sparkles" %}</span>
+            <span class="quick-tile__title">Catégories</span>
+            <span class="quick-tile__hint">Gérer les nominés</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

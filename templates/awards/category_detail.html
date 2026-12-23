@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% load ui %}
+
+{% block title %}{{ category.name }} — {{ edition.title }}{% endblock %}
+{% block meta_description %}{{ category.name }} aux Anime Awards {{ edition.year }} : découvre les nominés et classe tes favoris.{% endblock %}
+{% block body_class %}page-vote{% endblock %}
+
+{% block content %}
+<section class="page-hero page-hero--vote">
+  <span class="page-hero__kanji kanji" aria-hidden="true">{{ category.kanji }}</span>
+  <div class="container">
+    <nav class="crumbs" aria-label="Fil d'Ariane">
+      <a href="{% url 'awards:home' %}">Accueil</a>
+      {% icon "chevron-right" %}
+      <a href="{% url 'awards:categories' %}">Catégories</a>
+      {% icon "chevron-right" %}
+      <span>{{ category.name }}</span>
+    </nav>
+    <div class="page-hero__row">
+      <div>
+        <div class="vote-meta">
+          <span class="pill pill--gold">{{ category.group_label }}</span>
+          <span class="tiny" style="letter-spacing:.12em; text-transform:uppercase; font-weight:800; color:rgba(246,239,226,.65)">Catégorie {{ category_index }} / {{ categories|length }}</span>
+          <span class="status-pill" data-state="{{ vote_state }}" style="background:rgba(42,8,10,.35); border-color:rgba(246,239,226,.2); color:var(--cream)">
+            <span class="status-pill__dot"></span>
+            {% if results_public %}Palmarès publié{% else %}{{ vote_state_label }}{% endif %}
+          </span>
+        </div>
+        <h1 class="page-hero__title">{{ category.name }}</h1>
+        <p class="page-hero__lead">{{ category.description }}</p>
+      </div>
+      {% if user.is_authenticated and user.is_voter %}
+        <div class="vote-progress">
+          <span data-vote-count>{{ voted_count }}/{{ total_categories }} classées</span>
+          <span class="vote-progress__bar"><span class="vote-progress__fill" data-vote-progress style="width: {{ progress_percent|bar_width }}%"></span></span>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="vote-section">
+  <div class="container">
+    <nav class="cat-chip-nav" aria-label="Toutes les catégories">
+      {% for item in categories %}
+        <a class="cat-chip-nav__item {% if item.id == category.id %}is-active{% endif %} {% if item.voted %}is-done{% endif %}" href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="vote-alerts">
+      {% if show_results_cta %}
+        <div class="notice notice--warn" style="align-items:center; flex-wrap:wrap">
+          {% icon "trophy" %}
+          <div style="flex:1; min-width:200px"><strong>Le palmarès est publié !</strong> Découvre le classement complet de cette catégorie et des autres.</div>
+          <a class="btn btn--wine btn--sm" href="{% url 'awards:results' %}#cat-{{ category.slug }}">Voir le palmarès {% icon "arrow-right" %}</a>
+        </div>
+      {% elif is_vote_upcoming %}
+        <div class="notice notice--warn" style="align-items:center; flex-wrap:wrap">
+          {% icon "clock" %}
+          <div style="flex:1; min-width:200px"><strong>Le vote n'est pas encore ouvert.</strong> Il ouvrira automatiquement le {{ edition.opens_at|date:"j F Y à H:i" }}. Tu peux déjà découvrir les nominés.</div>
+        </div>
+      {% elif is_vote_closed %}
+        <div class="notice notice--info" style="align-items:center; flex-wrap:wrap">
+          {% icon "lock" %}
+          <div style="flex:1; min-width:200px"><strong>Le vote est clôturé.</strong> Les votes ne sont plus acceptés. Le palmarès sera publié très bientôt par les organisateurs.</div>
+        </div>
+      {% endif %}
+
+      {% if admin_viewer %}
+        <div class="notice notice--wine" style="align-items:center; flex-wrap:wrap">
+          {% icon "shield" %}
+          <div style="flex:1; min-width:200px"><strong>Tu es en mode organisateur.</strong> Seuls les comptes votants peuvent voter. Les scores sont dans ton espace.</div>
+          <a class="btn btn--wine btn--sm" href="{% url 'dashboard:overview' %}">Coulisses {% icon "arrow-right" %}</a>
+        </div>
+      {% endif %}
+
+      {% if can_vote %}
+        <div class="notice {% if user_ranking %}notice--success{% else %}notice--wine{% endif %}" data-vote-notice>
+          {% if user_ranking %}
+            {% icon "check-circle" %}
+            <div><strong data-vote-notice-text>Ton classement : {{ ranking_summary }}</strong> Tu peux le modifier jusqu'à la clôture du vote.</div>
+          {% else %}
+            {% icon "info" %}
+            <div><strong data-vote-notice-text>Classe au moins {{ min_ranked }} nominé{{ min_ranked|pluralize }} ci-dessous{% if min_ranked < nominee_count %}, et jusqu'à {{ nominee_count }} si tu le souhaites{% endif %}.</strong> Un seul classement par catégorie, modifiable à tout moment avant la clôture.</div>
+          {% endif %}
+        </div>
+      {% elif anonymous_open %}
+        <div class="notice notice--wine" style="align-items:center; flex-wrap:wrap">
+          {% icon "user" %}
+          <div style="flex:1; min-width:200px"><strong>Connecte-toi pour voter.</strong> Classe au moins {{ min_ranked }} nominé{{ min_ranked|pluralize }}{% if min_ranked < nominee_count %} (jusqu'à {{ nominee_count }}){% endif %}. Ton classement sera enregistré et modifiable jusqu'à la clôture.</div>
+          <a class="btn btn--primary btn--sm" href="{{ login_url }}">{% icon "globe" %} Se connecter</a>
+        </div>
+      {% endif %}
+    </div>
+
+    <form class="vote-form" method="post" action="{{ vote_action }}"
+          data-vote-form
+          data-authenticated="{% if user.is_authenticated and user.is_voter %}true{% else %}false{% endif %}"
+          data-login-url="{{ login_url }}"
+          data-vote-state="{{ vote_state }}"
+          data-initial-ranking="{{ user_ranking_json }}"
+          data-all-voted="{% if all_voted %}true{% else %}false{% endif %}"
+          data-min-rank="{{ min_ranked }}"
+          data-max-rank="{{ nominee_count }}">
+      {% csrf_token %}
+      <div class="rank-recap" data-rank-recap hidden>
+        <div class="rank-recap__head">
+          <span class="rank-recap__title">Ton classement</span>
+          <span class="rank-recap__count" data-rank-count>0/{{ min_ranked }} minimum</span>
+        </div>
+        <ol class="rank-recap__list" data-rank-list></ol>
+      </div>
+
+      <div class="vote-grid" aria-label="Nominés — {{ category.name }}">
+        {% for nominee in nominees %}
+          <article class="vote-card {% if nominee.user_rank_position %}is-ranked{% endif %}" id="nom-{{ nominee.id }}" data-nominee-id="{{ nominee.id }}" data-nominee-name="{{ nominee.name }}">
+            <div class="vote-card__inner">
+              <div class="vote-card__media">
+                <img src="{{ nominee.image_url }}" alt="{{ nominee.name }}" loading="lazy">
+                <span class="vote-card__num">{{ forloop.counter|stringformat:"02d" }}</span>
+                {% if can_vote or anonymous_open %}
+                  <span class="vote-card__rank" data-rank-badge aria-hidden="true">{% if nominee.user_rank_position %}{{ nominee.user_rank_position }}{% endif %}</span>
+                {% endif %}
+                {% if show_result_badges %}
+                  {% if nominee.is_winner %}
+                    <span class="vote-card__badge">{% icon "crown" %} Vainqueur</span>
+                  {% endif %}
+                  {% if nominee.result_pct is not None %}
+                    <span class="vote-card__badge vote-card__badge--score">{{ nominee.result_pct|pct }}</span>
+                  {% endif %}
+                {% endif %}
+              </div>
+              <div class="vote-card__body">
+                <span class="vote-card__name">{{ nominee.name }}</span>
+                {% if nominee.subtitle %}<span class="vote-card__sub">{{ nominee.subtitle }}</span>{% endif %}
+                {% if can_vote or anonymous_open %}
+                  <div class="vote-card__actions">
+                    <button class="vote-card__add" type="button" data-rank-add>
+                      {% icon "plus" %} <span data-rank-add-label>{% if nominee.user_rank_position %}Classé · {{ nominee.user_rank_position }}{% else %}Ajouter au classement{% endif %}</span>
+                    </button>
+                    <span class="vote-card__rankctl" data-rank-controls>
+                      <button class="rankctl" type="button" data-rank-up aria-label="Monter {{ nominee.name }}" title="Monter">{% icon "chevron-up" %}</button>
+                      <button class="rankctl" type="button" data-rank-down aria-label="Descendre {{ nominee.name }}" title="Descendre">{% icon "chevron-down" %}</button>
+                      <button class="rankctl rankctl--remove" type="button" data-rank-remove aria-label="Retirer {{ nominee.name }} du classement" title="Retirer">{% icon "x" %}</button>
+                    </span>
+                  </div>
+                  <label class="vote-card__native">
+                    <span>Position (sans JavaScript)</span>
+                    <select name="rank_{{ nominee.id }}" data-rank-select>
+                      <option value="">Non classé</option>
+                      {% for pos in rank_positions %}
+                        <option value="{{ pos }}" {% if nominee.user_rank_position == pos %}selected{% endif %}>{{ pos }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                {% endif %}
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+
+      {% if can_vote or anonymous_open %}
+        <div class="vote-dock {% if can_vote and user_ranking %}is-done{% endif %}" data-vote-dock>
+          <div class="vote-dock__info">
+            <span class="vote-dock__label" data-vote-dock-label>{% if user_ranking %}Ton classement actuel{% else %}Ton classement{% endif %}</span>
+            <span class="vote-dock__name {% if not user_ranking %}is-empty{% endif %}" data-vote-dock-name data-empty="Ajoute des nominés à ton classement">{{ ranking_summary|default:"Ajoute des nominés à ton classement" }}</span>
+            <span class="vote-dock__hint" data-vote-dock-hint>
+              {% if anonymous_open %}Connecte-toi pour enregistrer ton classement
+              {% elif user_ranking %}{{ user_ranking|length }} nominé{{ user_ranking|length|pluralize }} classé{{ user_ranking|length|pluralize }} sur {{ nominee_count }}
+              {% else %}0/{{ min_ranked }} minimum · jusqu'à {{ nominee_count }} nominés{% endif %}
+            </span>
+          </div>
+          <div class="vote-dock__actions">
+            {% if can_vote %}
+              <button class="btn btn--primary vote-dock__btn" type="submit" data-vote-submit>
+                {% icon "check" %}
+                <span class="btn__label" data-vote-submit-label>{% if user_ranking %}Modifier mon classement{% else %}Valider mon classement{% endif %}</span>
+              </button>
+            {% elif anonymous_open %}
+              <button class="btn btn--primary vote-dock__btn" type="submit" data-vote-submit>
+                {% icon "user" %}
+                <span class="btn__label">Se connecter pour voter</span>
+              </button>
+            {% endif %}
+            <a class="btn btn--primary vote-dock__next" href="{% if next_category %}{{ next_category.get_absolute_url }}{% else %}{% url 'awards:ballot' %}{% endif %}" data-vote-next>
+              <span class="btn__label" data-vote-next-label>{% if next_category %}Catégorie suivante{% else %}Mon bulletin{% endif %}</span>
+              {% icon "arrow-right" %}
+            </a>
+          </div>
+        </div>
+      {% endif %}
+    </form>
+
+    <div class="vote-pager">
+      {% if prev_category %}
+        <a class="vote-pager__link" href="{{ prev_category.get_absolute_url }}">{% icon "arrow-left" %} <span>{{ prev_category.name }}</span></a>
+      {% else %}
+        <span></span>
+      {% endif %}
+      {% if next_category %}
+        <a class="vote-pager__link" href="{{ next_category.get_absolute_url }}"><span>{{ next_category.name }}</span> {% icon "arrow-right" %}</a>
+      {% else %}
+        <span></span>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

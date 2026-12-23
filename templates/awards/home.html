@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+{% load static ui %}
+
+{% block title %}{{ edition.title }} — {{ edition.club_name }}{% endblock %}
+{% block body_class %}page-home{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero__bg" aria-hidden="true">
+    <span class="hero__sun"></span>
+    <span class="hero__ring hero__ring--1"></span>
+    <span class="hero__ring hero__ring--2"></span>
+    <span class="hero__kanji">宴</span>
+  </div>
+  <div class="container hero__inner">
+    <div class="hero__copy">
+      <span class="hero__badge">
+        <img src="{% static 'img/logo-emblem.png' %}" alt="">
+        {{ edition.club_name }} présente
+      </span>
+      <h1 class="hero__title">
+        Anime<br>
+        <span class="hero__title-outline">Awards</span>
+        <span class="hero__title-year">{{ edition.year }}</span>
+      </h1>
+      <p class="hero__tagline">{{ edition.tagline }}</p>
+      <p class="hero__lead">
+        {{ categories|length }} catégories, {{ total_nominees }} nominés, et un classement à composer dans chaque catégorie.
+        Classe tes favoris : chaque place compte.
+      </p>
+      <div class="hero__actions">
+        {% if results_public %}
+          <a class="btn btn--primary btn--lg" href="{% url 'awards:results' %}">{% icon "trophy" %} Découvrir le palmarès</a>
+          <a class="btn btn--ghost-light btn--lg" href="{% url 'awards:categories' %}">Explorer les catégories</a>
+        {% elif is_vote_open %}
+          <a class="btn btn--primary btn--lg" href="{% if user.is_authenticated and user.is_voter %}{% url 'awards:ballot' %}{% elif user.is_authenticated and user.is_admin_role %}{% url 'dashboard:overview' %}{% else %}{% url 'accounts:voter_login' %}?next={% url 'awards:ballot' %}{% endif %}">
+            {% icon "vote" %} {% if user.is_authenticated and user.is_admin_role %}Voir les coulisses{% elif user.is_authenticated and user.is_voter %}Voter maintenant{% else %}Je vote maintenant{% endif %}
+          </a>
+          <a class="btn btn--ghost-light btn--lg" href="{% url 'awards:categories' %}">Explorer les catégories</a>
+        {% elif is_vote_upcoming %}
+          <a class="btn btn--cream btn--lg" href="{% url 'awards:categories' %}">Découvrir les nominés</a>
+          <a class="btn btn--ghost-light btn--lg" href="{% url 'awards:rules' %}">Lire le règlement</a>
+        {% else %}
+          <a class="btn btn--primary btn--lg" href="{% url 'awards:categories' %}">Explorer les catégories</a>
+          <a class="btn btn--ghost-light btn--lg" href="{% url 'awards:results' %}">Voir les résultats</a>
+        {% endif %}
+      </div>
+      <div class="hero__weights">
+        <span class="weight-chip weight-chip--club"><strong>Top 5</strong> Minimum à classer</span>
+        <span class="weight-chip weight-chip--alt"><strong>+</strong> Jusqu'à tous les nominés</span>
+        <span class="weight-chip"><strong>{{ categories|length }}</strong> Catégories</span>
+      </div>
+    </div>
+
+    <aside class="hero__poster" data-reveal data-reveal-delay="2">
+      <span class="hero__sticker">{% if results_public %}Palmarès{% elif is_vote_open %}Vote ouvert{% elif is_vote_upcoming %}Bientôt{% else %}Clôturé{% endif %}</span>
+      <div class="poster-card">
+        <div class="poster-card__top">
+          <span>Édition {{ edition.year }}</span>
+          <span class="kanji">神作</span>
+        </div>
+        <div class="poster-card__emblem">
+          <img src="{% static 'img/logo-emblem.png' %}" alt="Logo {{ edition.club_name }}" width="182" height="182">
+        </div>
+        <div class="poster-card__state">
+          <span class="status-pill" data-state="{{ vote_state }}">
+            <span class="status-pill__dot"></span>
+            {% if results_public %}Palmarès publié{% else %}{{ vote_state_label }}{% endif %}
+          </span>
+        </div>
+        {% if countdown_target_iso %}
+          <div class="countdown" data-countdown data-target="{{ countdown_target_iso }}" data-kind="{{ countdown_kind }}">
+            <div class="countdown__box"><span class="countdown__num" data-unit="days">--</span><span class="countdown__unit">Jours</span></div>
+            <div class="countdown__box"><span class="countdown__num" data-unit="hours">--</span><span class="countdown__unit">Heures</span></div>
+            <div class="countdown__box"><span class="countdown__num" data-unit="minutes">--</span><span class="countdown__unit">Min</span></div>
+            <div class="countdown__box"><span class="countdown__num" data-unit="seconds">--</span><span class="countdown__unit">Sec</span></div>
+          </div>
+          <p class="poster-card__note">
+            {% if countdown_kind == "open" %}Le vote ouvre ses portes le {{ edition.opens_at|date:"j F Y à H:i" }}.
+            {% elif countdown_kind == "close" %}Dernier jour pour voter le {{ edition.closes_at|date:"j F Y" }} à {{ edition.closes_at|date:"H:i" }}.
+            {% else %}Le vote est terminé.{% endif %}
+          </p>
+        {% else %}
+          <p class="poster-card__note" style="margin-top:0">Le vote est clôturé. Merci d'avoir joué le jeu !</p>
+        {% endif %}
+        <div class="poster-card__meta">
+          <span>Ouverture {{ edition.opens_at|date:"j M · H:i" }}</span>
+          <span>Clôture {{ edition.closes_at|date:"j M · H:i" }}</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee__track">
+    <span>Anime Awards {{ edition.year }}</span><span class="marquee__star">✦</span>
+    <span>{% if results_public %}Palmarès publié{% elif is_vote_open %}Vote ouvert jusqu'au {{ edition.closes_at|date:"j F" }}{% elif is_vote_upcoming %}Ouverture le {{ edition.opens_at|date:"j F" }}{% else %}Vote clôturé{% endif %}</span><span class="marquee__star">✦</span>
+    <span>{{ categories|length }} catégories</span><span class="marquee__star">✦</span>
+    <span>Classe ton top 5</span><span class="marquee__star">✦</span>
+    <span>{{ edition.club_name }}</span><span class="marquee__star">✦</span>
+    <span>À toi de trancher</span><span class="marquee__star">✦</span>
+    <span>Anime Awards {{ edition.year }}</span><span class="marquee__star">✦</span>
+    <span>{% if results_public %}Palmarès publié{% elif is_vote_open %}Vote ouvert jusqu'au {{ edition.closes_at|date:"j F" }}{% elif is_vote_upcoming %}Ouverture le {{ edition.opens_at|date:"j F" }}{% else %}Vote clôturé{% endif %}</span><span class="marquee__star">✦</span>
+    <span>{{ categories|length }} catégories</span><span class="marquee__star">✦</span>
+    <span>Classe ton top 5</span><span class="marquee__star">✦</span>
+    <span>{{ edition.club_name }}</span><span class="marquee__star">✦</span>
+    <span>À toi de trancher</span><span class="marquee__star">✦</span>
+  </div>
+</div>
+
+<section class="section section--tight">
+  <div class="container">
+    <div class="stats-band" data-reveal>
+      <div class="stat-block">
+        <span class="stat-block__num">{{ categories|length }}</span>
+        <span class="stat-block__label">Catégories</span>
+        <span class="stat-block__hint">Œuvres, personnages &amp; moments</span>
+      </div>
+      <div class="stat-block">
+        <span class="stat-block__num">{{ total_nominees }}</span>
+        <span class="stat-block__label">Nominés</span>
+        <span class="stat-block__hint">Tous choisis par le club</span>
+      </div>
+      <div class="stat-block">
+        <span class="stat-block__num">{{ total_votes }}<span>.</span></span>
+        <span class="stat-block__label">Votes exprimés</span>
+        <span class="stat-block__hint">{{ participants }} votant·e·s uniques</span>
+      </div>
+      <div class="stat-block">
+        <span class="stat-block__num">Top 5</span>
+        <span class="stat-block__label">Minimum à classer</span>
+        <span class="stat-block__hint">Ou tous si moins de 5 nominés</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if winners %}
+<section class="section section--paper">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Palmarès officiel</span>
+        <h2 class="section-head__title">Les grands <span class="serif">gagnants</span></h2>
+      </div>
+      <div class="section-head__side">
+        <p>Le public et le club ont parlé. Découvre le palmarès complet, catégorie par catégorie.</p>
+        <a class="link-arrow" href="{% url 'awards:results' %}" style="margin-top:.7rem">Tout le palmarès {% icon "arrow-right" %}</a>
+      </div>
+    </div>
+    <div class="winners-grid">
+      {% for item in featured_winners %}
+        <a class="winner-card" href="{% url 'awards:results' %}#cat-{{ item.category.slug }}" data-reveal data-reveal-delay="{{ forloop.counter0 }}">
+          <div class="winner-card__img">
+            <img src="{{ item.winner.nominee.image_url }}" alt="{{ item.winner.nominee.name }}" loading="lazy">
+            <span class="winner-card__crown">{% icon "crown" %}</span>
+          </div>
+          <div class="winner-card__body">
+            <span class="winner-card__cat">{{ item.category.name }}</span>
+            <span class="winner-card__name">{{ item.winner.nominee.name }}</span>
+            <span class="winner-card__score">Score final <strong>{{ item.winner.final_pct|pct }}</strong></span>
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Le principe</span>
+        <h2 class="section-head__title">Trois gestes, <span class="serif">un palmarès</span></h2>
+      </div>
+      <div class="section-head__side">Pas de formulaire sans fin : tu classes tes favoris, tu peux changer d'avis, et le vote se ferme tout seul.</div>
+    </div>
+
+    <div class="steps-grid">
+      <article class="step-card" data-reveal>
+        <span class="step-card__num">01</span>
+        <span class="step-card__icon">{% icon "user" %}</span>
+        <h3>Connecte-toi avec Google</h3>
+        <p>Tu deviens votant·e externe. Si tu arrives par le lien secret du club, ton profil passe automatiquement en interne.</p>
+      </article>
+      <article class="step-card" data-reveal data-reveal-delay="1">
+        <span class="step-card__num">02</span>
+        <span class="step-card__icon">{% icon "vote" %}</span>
+        <h3>Classe tes favoris</h3>
+        <p>Dans chaque catégorie, classe au moins 5 nominés — ou tous s'il y en a moins — et jusqu'à la totalité si tu le souhaites. Modifiable jusqu'à la clôture, et tu n'es pas obligé·e de voter dans les {{ categories|length }} catégories.</p>
+      </article>
+      <article class="step-card" data-reveal data-reveal-delay="2">
+        <span class="step-card__num">03</span>
+        <span class="step-card__icon">{% icon "trophy" %}</span>
+        <h3>Le club et le public tranchent</h3>
+        <p>Dans chaque catégorie, tes places rapportent des points. Les classements des membres du club et du public sont ensuite combinés pour établir le score final, selon une pondération confidentielle.</p>
+      </article>
+    </div>
+
+    <div class="formula-card" style="margin-top:1rem" data-reveal>
+      <div>
+        <div class="eyebrow eyebrow--light">Le classement</div>
+        <div class="formula-card__title" style="margin-top:.4rem">Plus haut, plus fort</div>
+      </div>
+      <div class="formula-card__eq" aria-label="Classe au minimum un top 5, jusqu'à tous les nominés">
+        <b>Top 5</b> <span>minimum</span> <span>→</span> <b>+</b> <span>jusqu'à tous</span> <span>=</span> <span>ton classement</span>
+      </div>
+      <p>Chaque place rapporte plus de points que la suivante. Le score final combine les classements des membres du club et du public selon une pondération confidentielle réservée aux organisateurs. Les résultats restent secrets pendant toute la durée du vote et ne sont publiés que lorsque le super admin le décide. Personne ne voit ton classement.</p>
+    </div>
+  </div>
+</section>
+
+{% if featured %}
+<section class="section section--paper">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">À l'affiche</span>
+        <h2 class="section-head__title">{{ featured.kanji }} <span class="serif">{{ featured.name }}</span></h2>
+        <p style="margin-top:.6rem; max-width:520px; color:var(--ink-soft)">{{ featured.description }}</p>
+      </div>
+      <div class="section-head__side" style="text-align:left">
+        <a class="btn btn--wine" href="{{ featured.get_absolute_url }}">{% icon "vote" %} Classer dans cette catégorie</a>
+      </div>
+    </div>
+    <div class="poster-grid">
+      {% for nominee in featured_nominees %}
+        <a class="poster-tile" href="{{ featured.get_absolute_url }}#nom-{{ nominee.id }}" data-reveal data-reveal-delay="{{ forloop.counter0|divisibleby:4|yesno:'0,1' }}">
+          <img src="{{ nominee.image_url }}" alt="{{ nominee.name }}" loading="lazy">
+          <span class="poster-tile__rank">{{ forloop.counter|stringformat:"02d" }}</span>
+          <span class="poster-tile__body">
+            <span class="poster-tile__name">{{ nominee.name }}</span>
+            {% if nominee.subtitle %}<span class="poster-tile__sub">{{ nominee.subtitle }}</span>{% endif %}
+          </span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Le menu</span>
+        <h2 class="section-head__title">Les {{ categories|length }} <span class="serif">catégories</span></h2>
+      </div>
+      <div class="section-head__side">
+        <p>Des œuvres aux personnages, des openings aux combats : fais ton choix dans chaque catégorie qui te parle.</p>
+        <a class="link-arrow" href="{% url 'awards:categories' %}" style="margin-top:.7rem">Voir toutes les catégories {% icon "arrow-right" %}</a>
+      </div>
+    </div>
+    <ol class="cat-index">
+      {% for category in categories %}
+        <li class="cat-row" data-reveal data-reveal-delay="{{ forloop.counter0|divisibleby:4|yesno:'0,1' }}">
+          <a class="cat-row__link" href="{{ category.get_absolute_url }}">
+            <span class="cat-row__num">{{ forloop.counter|stringformat:"02d" }}</span>
+            <span class="cat-row__kanji kanji">{{ category.kanji }}</span>
+            <span class="cat-row__main">
+              <span class="cat-row__group">{{ category.group_label }}</span>
+              <span class="cat-row__name">{{ category.name }}</span>
+              <span class="cat-row__desc">{{ category.description }}</span>
+            </span>
+            <span class="cat-row__meta">
+              <span class="cat-row__count">{{ category.nominee_count }} nominés</span>
+              <span class="cat-row__arrow">{% icon "arrow-up-right" %}</span>
+            </span>
+          </a>
+        </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container">
+    <div class="cta-band" data-reveal>
+      <span class="cta-band__kanji" aria-hidden="true">投票</span>
+      <div class="cta-band__inner">
+        <div>
+          <h2 class="cta-band__title">Ton avis compte.<br><span class="serif">Vraiment.</span></h2>
+          <p class="cta-band__text">Chaque classement est anonyme, modifiable jusqu'à la clôture, et compte dans le score final. Il ne te faut qu'une minute pour commencer.</p>
+        </div>
+        <div class="cta-band__actions">
+          {% if results_public %}
+            <a class="btn btn--cream btn--lg" href="{% url 'awards:results' %}">{% icon "trophy" %} Voir le palmarès</a>
+          {% elif is_vote_open %}
+            <a class="btn btn--cream btn--lg" href="{% if user.is_authenticated and user.is_voter %}{% url 'awards:ballot' %}{% else %}{% url 'accounts:voter_login' %}?next={% url 'awards:ballot' %}{% endif %}">
+              {% icon "vote" %} {% if user.is_authenticated and user.is_voter %}Continuer mon classement{% else %}Commencer à classer{% endif %}
+            </a>
+          {% else %}
+            <a class="btn btn--cream btn--lg" href="{% url 'awards:categories' %}">Découvrir les nominés</a>
+          {% endif %}
+          <a class="btn btn--ghost-light btn--lg" href="{% url 'awards:rules' %}">Lire le règlement</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if results_public %}
+<script>document.body.dataset.confettiOnLoad = "1";</script>
+{% endif %}
+{% endblock %}

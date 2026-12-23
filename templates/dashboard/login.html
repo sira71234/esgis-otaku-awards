@@ -1,0 +1,109 @@
+{% load static ui %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Connexion organisateurs — {{ edition.title }}</title>
+  <meta name="theme-color" content="#5d1519">
+  <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/pages.css' %}">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'css/dashboard-pages.css' %}">
+</head>
+<body class="page-auth dash-login-body">
+  <div class="auth-page">
+    <aside class="auth-aside">
+      <a class="auth-aside__brand" href="{% url 'awards:home' %}">
+        <img src="{% static 'img/logo-emblem.png' %}" alt="" width="44" height="44">
+        <span>
+          <strong>Anime Awards</strong>
+          <span>Coulisses · {{ edition.club_name }}</span>
+        </span>
+      </a>
+
+      <div class="auth-aside__poster">
+        <span class="auth-aside__kanji" aria-hidden="true">舞台裏</span>
+        <span class="eyebrow eyebrow--light">Espace organisateurs</span>
+        <h1 class="auth-aside__title" style="margin-top:.6rem">Les coulisses <span class="serif">de l'édition.</span></h1>
+        <p class="auth-aside__text">Gère les catégories, les nominés, la participation et la programmation du vote. Un espace réservé aux administrateurs et super administrateurs du club.</p>
+        <div class="auth-aside__points">
+          <div class="auth-aside__point">{% icon "shield" %} <span>Accès sécurisé par e-mail et mot de passe.</span></div>
+          <div class="auth-aside__point">{% icon "activity" %} <span>Participation en direct, votes par jour et contrôle des pics.</span></div>
+          <div class="auth-aside__point">{% icon "lock" %} <span>Les scores restent verrouillés pour les admins jusqu'à la clôture.</span></div>
+        </div>
+      </div>
+
+      <div class="auth-aside__foot">© {{ edition.year }} {{ edition.club_name }} — ESGIS</div>
+    </aside>
+
+    <div class="auth-main">
+      <div class="auth-topbar">
+        <a class="auth-topbar__back" href="{% url 'awards:home' %}">{% icon "arrow-left" %} Retour au site</a>
+        <a class="auth-topbar__back" href="{% url 'accounts:voter_login' %}">{% icon "vote" %} Connexion votant</a>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-card__logo">
+          <img src="{% static 'img/logo-emblem.png' %}" alt="" width="42" height="42">
+          <span>Coulisses {{ edition.year }}</span>
+        </div>
+        <span class="eyebrow auth-card__eyebrow">Espace réservé</span>
+        <h1 class="auth-card__title">Connexion <span class="serif">organisateurs</span></h1>
+        <p class="auth-card__text">Entre tes identifiants pour accéder au tableau de bord de l'édition.</p>
+
+        <form method="post" action="{% url 'dashboard:login' %}" class="form-stack" style="margin-top:1.25rem" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+
+          {% if form.non_field_errors %}
+            <div class="notice notice--danger">
+              {% icon "alert" %}
+              <div>{{ form.non_field_errors|join:" " }}</div>
+            </div>
+          {% endif %}
+
+          <div class="field {% if form.username.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.username.id_for_label }}">Adresse e-mail</label>
+            {{ form.username }}
+            {% for error in form.username.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+
+          <div class="field {% if form.password.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.password.id_for_label }}">Mot de passe</label>
+            <div class="password-field">
+              {{ form.password }}
+              <button class="password-toggle" type="button" data-toggle-password aria-label="Afficher le mot de passe" aria-pressed="false">{% icon "eye" %}</button>
+            </div>
+            {% for error in form.password.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+
+          <button class="btn btn--primary btn--block btn--lg" type="submit">{% icon "lock" %} Se connecter aux coulisses</button>
+        </form>
+
+        {% if show_demo_hint %}
+          <div class="demo-credentials">
+            <div class="demo-credentials__title">{% icon "sparkles" %} Comptes de démonstration</div>
+            <div class="cred-row">
+              <span class="cred-row__role">Super admin</span>
+              <span class="cred-row__val">{{ demo_email }} · {{ demo_password }}</span>
+              <button class="cred-row__fill" type="button" data-fill-login data-email="{{ demo_email }}" data-password="{{ demo_password }}">Remplir</button>
+            </div>
+            <div class="cred-row">
+              <span class="cred-row__role">Admin</span>
+              <span class="cred-row__val">admin@otaku.esgis · {{ demo_password }}</span>
+              <button class="cred-row__fill" type="button" data-fill-login data-email="admin@otaku.esgis" data-password="{{ demo_password }}">Remplir</button>
+            </div>
+          </div>
+        {% endif %}
+
+        <p class="auth-legal" style="margin-top:1.25rem">Tu es votant·e ? <a class="link-arrow" href="{% url 'accounts:voter_login' %}" style="font-size:.78rem">Passe par la connexion votant {% icon "arrow-right" %}</a></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% static 'js/dashboard.js' %}" defer></script>
+</body>
+</html>

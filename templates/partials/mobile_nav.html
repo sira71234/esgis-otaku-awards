@@ -1,0 +1,23 @@
+{% load ui %}
+<nav class="mobile-nav" aria-label="Navigation rapide">
+  <a class="mobile-nav__item {% if request.resolver_match.url_name == 'home' %}is-active{% endif %}" href="{% url 'awards:home' %}">
+    {% icon "home" %}
+    <span>Accueil</span>
+  </a>
+  <a class="mobile-nav__item {% if request.resolver_match.url_name == 'categories' or request.resolver_match.url_name == 'category' %}is-active{% endif %}" href="{% url 'awards:categories' %}">
+    {% icon "sparkles" %}
+    <span>Catégories</span>
+  </a>
+  <a class="mobile-nav__item mobile-nav__item--vote {% if request.resolver_match.url_name == 'ballot' %}is-active{% endif %}" href="{% if user.is_authenticated and user.is_voter %}{% url 'awards:ballot' %}{% else %}{% url 'accounts:voter_login' %}?next={% url 'awards:ballot' %}{% endif %}">
+    <span class="mobile-nav__icon-wrap">{% icon "vote" %}</span>
+    <span>Voter</span>
+  </a>
+  <a class="mobile-nav__item {% if request.resolver_match.url_name == 'results' %}is-active{% endif %}" href="{% url 'awards:results' %}">
+    {% icon "trophy" %}
+    <span>Résultats</span>
+  </a>
+  <a class="mobile-nav__item {% if request.resolver_match.url_name == 'rules' %}is-active{% endif %}" href="{% url 'awards:rules' %}">
+    {% icon "book" %}
+    <span>Règles</span>
+  </a>
+</nav>

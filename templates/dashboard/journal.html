@@ -1,0 +1,88 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Journal d'activité — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Trace des actions sensibles de l'édition : programmation, publication, gestion des comptes, catégories, nominés et bibliothèque. Le journal est en lecture seule.
+  </p>
+  <div class="dash-actions">
+    <span class="pill pill--wine">{{ total_results }} entrée{{ total_results|pluralize }}</span>
+  </div>
+</div>
+
+<section class="dash-card">
+  <div class="dash-card__head">
+    <div>
+      <div class="dash-card__title">{% icon "clock" %} Historique</div>
+      <div class="dash-card__sub">Du plus récent au plus ancien</div>
+    </div>
+  </div>
+
+  {% if logs %}
+    <div class="dash-card__body">
+      <div class="log-list">
+        {% for log in logs %}
+          <div class="log-item">
+            <span class="log-item__dot">{% icon "activity" %}</span>
+            <div class="log-item__body">
+              <div class="log-item__action">{{ log.action }}</div>
+              {% if log.target_label %}<div class="log-item__target">{{ log.target_label }}</div>{% endif %}
+              <div class="log-item__meta">
+                {{ log.created_at|date:"j F Y · H:i" }}{% if log.actor %} · {{ log.actor.display_name }} ({{ log.actor.profile_label }}){% else %} · système{% endif %}
+              </div>
+              {% if log.details %}
+                <div class="log-item__details">
+                  {% for key, value in log.details.items %}
+                    <span class="log-detail"><strong>{{ key }}</strong> {{ value }}</span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+      <div style="padding:0 1.1rem 1.2rem">
+        <nav class="pagination" aria-label="Pagination du journal">
+          {% if page_obj.has_previous %}
+            <a class="pagination__item" href="?page={{ page_obj.previous_page_number }}" aria-label="Page précédente">{% icon "chevron-left" %}</a>
+          {% else %}
+            <span class="pagination__item is-disabled">{% icon "chevron-left" %}</span>
+          {% endif %}
+
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <span class="pagination__item is-active" aria-current="page">{{ num }}</span>
+            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+              <a class="pagination__item" href="?page={{ num }}">{{ num }}</a>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+            <a class="pagination__item" href="?page={{ page_obj.next_page_number }}" aria-label="Page suivante">{% icon "chevron-right" %}</a>
+          {% else %}
+            <span class="pagination__item is-disabled">{% icon "chevron-right" %}</span>
+          {% endif %}
+
+          <span class="pagination__info">
+            Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }} · {{ total_results }} entrée{{ total_results|pluralize }} au total
+          </span>
+        </nav>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="table-empty">
+      <div class="empty-state" style="padding:1rem 0; box-shadow:none; border:0; background:transparent">
+        <span class="empty-state__icon">{% icon "clock" %}</span>
+        <h3>Aucune activité enregistrée</h3>
+        <p>Les actions des organisateurs apparaîtront ici au fur et à mesure.</p>
+      </div>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

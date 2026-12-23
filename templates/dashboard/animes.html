@@ -1,0 +1,88 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Bibliothèque d'animes — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Centralise les œuvres de l'édition : affiches, studios, genres et synopsis. Les affiches peuvent servir d'image pour les nominés liés à un anime.
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--wine btn--sm" href="{% url 'dashboard:anime_create' %}">{% icon "plus" %} Ajouter un anime</a>
+  </div>
+</div>
+
+<div class="toolbar toolbar--between">
+  <form class="search-box" method="get" action="{% url 'dashboard:animes' %}" role="search">
+    {% icon "search" %}
+    <input class="field-input" type="search" name="q" value="{{ query }}" placeholder="Rechercher un titre, un studio, un genre…" aria-label="Rechercher un anime">
+  </form>
+  <div class="dash-actions">
+    {% if query %}
+      <a class="btn btn--outline btn--sm" href="{% url 'dashboard:animes' %}">{% icon "x" %} Effacer</a>
+    {% endif %}
+    <span class="pill pill--wine">{{ total_animes }} anime{{ total_animes|pluralize }} au total</span>
+  </div>
+</div>
+
+{% if query %}
+  <p class="tiny muted" style="margin:-.35rem 0 .85rem">
+    {{ animes|length }} résultat{{ animes|length|pluralize }} pour « {{ query }} ».
+  </p>
+{% endif %}
+
+{% if animes %}
+  <div class="anime-grid">
+    {% for anime in animes %}
+      <article class="anime-card">
+        <div class="anime-card__cover">
+          <img src="{{ anime.cover.url }}" alt="{{ anime.title }}" loading="lazy">
+          {% if anime.year %}<span class="anime-card__year">{{ anime.year }}</span>{% endif %}
+        </div>
+        <div class="anime-card__body">
+          <h3 class="anime-card__title">{{ anime.title }}</h3>
+          {% if anime.original_title %}
+            <span class="anime-card__meta">{{ anime.original_title }}</span>
+          {% endif %}
+          <span class="anime-card__meta">
+            {% if anime.studio %}{{ anime.studio }}{% else %}Studio non renseigné{% endif %}
+          </span>
+          <div class="anime-card__badges">
+            <span class="pill {% if anime.nominees_total %}pill--wine{% else %}pill--light{% endif %}" style="font-size:.62rem; padding:.18rem .5rem">
+              {{ anime.nominees_total }} nominé{{ anime.nominees_total|pluralize }}
+            </span>
+            {% for genre in anime.genre_list|slice:":2" %}
+              <span class="pill pill--light" style="font-size:.62rem; padding:.18rem .5rem">{{ genre }}</span>
+            {% endfor %}
+          </div>
+          <div class="anime-card__actions">
+            <a class="icon-action" href="{% url 'dashboard:anime_edit' anime.pk %}" aria-label="Modifier {{ anime.title }}" title="Modifier">{% icon "edit" %}</a>
+            <form method="post" action="{% url 'dashboard:anime_delete' anime.pk %}" {% if anime.nominees_total %}data-confirm="Cet anime est lié à {{ anime.nominees_total }} nominé(s) : la suppression sera refusée. Continuer ?"{% else %}data-confirm="Supprimer « {{ anime.title }} » de la bibliothèque ?"{% endif %}>
+              {% csrf_token %}
+              <button class="icon-action icon-action--danger" type="submit" aria-label="Supprimer {{ anime.title }}" title="Supprimer">{% icon "trash" %}</button>
+            </form>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="dash-card">
+    <div class="table-empty">
+      <div class="empty-state" style="padding:1rem 0; box-shadow:none; border:0; background:transparent">
+        <span class="empty-state__icon">{% icon "image" %}</span>
+        {% if query %}
+          <h3>Aucun résultat</h3>
+          <p>Aucun anime ne correspond à « {{ query }} ». Essaie un autre titre, studio ou genre.</p>
+          <a class="btn btn--wine" href="{% url 'dashboard:animes' %}">Voir toute la bibliothèque</a>
+        {% else %}
+          <h3>Bibliothèque vide</h3>
+          <p>Ajoute les animes de l'édition pour rattacher facilement leurs affiches aux nominés.</p>
+          <a class="btn btn--wine" href="{% url 'dashboard:anime_create' %}">{% icon "plus" %} Ajouter un anime</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

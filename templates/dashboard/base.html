@@ -1,0 +1,113 @@
+{% load static ui %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}{{ page_title|default:"Coulisses" }} — {{ edition.title }}{% endblock %}</title>
+  <meta name="theme-color" content="#5d1519">
+  <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'css/dashboard-pages.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="dash-body">
+  {% include "partials/messages.html" %}
+  <div class="toast-stack" data-toast-stack aria-live="polite"></div>
+
+  <div class="dash-shell">
+    <div class="dash-overlay" data-dash-overlay></div>
+
+    <aside class="dash-sidebar" data-dash-sidebar aria-label="Navigation des coulisses">
+      <a class="dash-brand" href="{% url 'dashboard:overview' %}">
+        <img src="{% static 'img/logo-emblem.png' %}" alt="" width="42" height="42">
+        <span>
+          <span class="dash-brand__title">Anime Awards</span>
+          <span class="dash-brand__sub">Coulisses {{ edition.year }}</span>
+        </span>
+      </a>
+
+      <nav class="dash-nav">
+        <span class="dash-nav__label">Pilotage</span>
+        <a class="dash-nav__item {% if dash_section == 'overview' %}is-active{% endif %}" href="{% url 'dashboard:overview' %}">
+          {% icon "chart" %} <span>Vue d'ensemble</span>
+        </a>
+        <a class="dash-nav__item {% if dash_section == 'participation' %}is-active{% endif %}" href="{% url 'dashboard:participation' %}">
+          {% icon "activity" %} <span>Participation</span>
+        </a>
+        <a class="dash-nav__item {% if dash_section == 'scores' %}is-active{% endif %}" href="{% url 'dashboard:scores' %}">
+          {% icon "trophy" %} <span>Scores &amp; classements</span>
+          {% if not user.is_super_admin_role and not is_vote_closed %}<span class="dash-nav__lock">Clôture</span>{% endif %}
+        </a>
+
+        <span class="dash-nav__label">Contenu</span>
+        <a class="dash-nav__item {% if dash_section == 'categories' %}is-active{% endif %}" href="{% url 'dashboard:categories' %}">
+          {% icon "sparkles" %} <span>Catégories &amp; nominés</span>
+        </a>
+        <a class="dash-nav__item {% if dash_section == 'animes' %}is-active{% endif %}" href="{% url 'dashboard:animes' %}">
+          {% icon "image" %} <span>Bibliothèque d'animes</span>
+        </a>
+
+        <span class="dash-nav__label">Organisation</span>
+        <a class="dash-nav__item {% if dash_section == 'accounts' %}is-active{% endif %}" href="{% url 'dashboard:accounts' %}">
+          {% icon "users" %} <span>Comptes</span>
+        </a>
+        {% if user.is_super_admin_role %}
+          <a class="dash-nav__item {% if dash_section == 'admins' %}is-active{% endif %}" href="{% url 'dashboard:admins' %}">
+            {% icon "shield" %} <span>Administrateurs</span>
+          </a>
+          <a class="dash-nav__item {% if dash_section == 'schedule' %}is-active{% endif %}" href="{% url 'dashboard:schedule' %}">
+            {% icon "calendar" %} <span>Horaires &amp; publication</span>
+          </a>
+        {% endif %}
+        <a class="dash-nav__item {% if dash_section == 'journal' %}is-active{% endif %}" href="{% url 'dashboard:journal' %}">
+          {% icon "clock" %} <span>Journal d'activité</span>
+        </a>
+      </nav>
+
+      <div class="dash-sidebar__foot">
+        <div class="dash-user">
+          <span class="avatar avatar--tone-{{ user.id|avatar_tone }}">{{ user.initials }}</span>
+          <span class="dash-user__info">
+            <span class="dash-user__name">{{ user.display_name }}</span>
+            <span class="dash-user__role">{{ user.profile_label }}</span>
+          </span>
+        </div>
+        <div class="dash-sidebar__links">
+          <a class="dash-sidebar__link" href="{% url 'awards:home' %}" target="_blank" rel="noopener">{% icon "external" %} Voir le site</a>
+          <form method="post" action="{% url 'accounts:logout' %}" style="flex:1; display:flex">
+            {% csrf_token %}
+            <button class="dash-sidebar__link" type="submit" style="flex:1">{% icon "logout" %} Quitter</button>
+          </form>
+        </div>
+      </div>
+    </aside>
+
+    <div class="dash-main">
+      <header class="dash-topbar">
+        <button class="dash-menu-btn" type="button" data-dash-menu aria-label="Ouvrir le menu">{% icon "menu" %}</button>
+        <div class="dash-topbar__title">
+          <span class="dash-topbar__crumb">Coulisses · {{ edition.title }}</span>
+          <h1>{{ page_title|default:"Tableau de bord" }}</h1>
+        </div>
+        <div class="dash-topbar__right">
+          <span class="status-pill" data-state="{{ vote_state }}">
+            <span class="status-pill__dot"></span>
+            {% if results_public %}Palmarès publié{% else %}{{ vote_state_label }}{% endif %}
+          </span>
+          <a class="btn btn--outline btn--sm" href="{% url 'awards:home' %}" target="_blank" rel="noopener">{% icon "external" %} <span class="hide-sm">Site public</span></a>
+        </div>
+      </header>
+
+      <main class="dash-content" id="main">
+        {% block dash_content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% static 'js/dashboard.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

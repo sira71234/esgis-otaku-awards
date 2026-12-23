@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load ui %}
+
+{% block title %}Les catégories — {{ edition.title }}{% endblock %}
+{% block meta_description %}Découvre les {{ categories|length }} catégories et les nominés des Anime Awards {{ edition.year }} du {{ edition.club_name }}.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <span class="page-hero__kanji" aria-hidden="true">部門</span>
+  <div class="container">
+    <nav class="crumbs" aria-label="Fil d'Ariane">
+      <a href="{% url 'awards:home' %}">Accueil</a>
+      {% icon "chevron-right" %}
+      <span>Catégories</span>
+    </nav>
+    <div class="page-hero__row">
+      <div>
+        <span class="eyebrow eyebrow--light">Le menu de l'édition {{ edition.year }}</span>
+        <h1 class="page-hero__title">Les <span class="serif">catégories</span></h1>
+        <p class="page-hero__lead">
+          {{ categories|length }} catégories, {{ total_nominees }} nominés. Classe au moins 5 nominés (ou tous s'il y en a moins) dans les catégories qui te tiennent à cœur — tu n'es pas obligé·e de remplir tout le bulletin.
+        </p>
+      </div>
+      <div class="page-hero__aside">
+        <div class="hero-mini-stat"><strong>{{ categories|length }}</strong><span>Catégories</span></div>
+        <div class="hero-mini-stat"><strong>{{ total_nominees }}</strong><span>Nominés</span></div>
+        {% if user.is_authenticated and user.is_voter %}
+          <div class="hero-mini-stat"><strong>{{ voted_count }}/{{ total_categories }}</strong><span>Classées</span></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container">
+    {% if user.is_authenticated and user.is_voter %}
+      <div class="notice notice--wine" style="margin-bottom:1.25rem; align-items:center; flex-wrap:wrap">
+        {% icon "vote" %}
+        <div style="flex:1; min-width:200px">
+          <strong>Ton bulletin : {{ voted_count }} catégorie{{ voted_count|pluralize }} sur {{ total_categories }}.</strong>
+          {% if voted_count == total_categories %}Tout est rempli ! Tu peux encore modifier tes classements jusqu'à la clôture.
+          {% elif voted_count %}Continue quand tu veux, tu peux aussi revenir sur tes choix.
+          {% else %}Tu n'as encore voté dans aucune catégorie.{% endif %}
+        </div>
+        <a class="btn btn--wine btn--sm" href="{% url 'awards:ballot' %}">Mon bulletin {% icon "arrow-right" %}</a>
+      </div>
+    {% elif is_vote_open and not user.is_authenticated %}
+      <div class="notice notice--info" style="margin-bottom:1.25rem; align-items:center; flex-wrap:wrap">
+        {% icon "info" %}
+        <div style="flex:1; min-width:200px">
+          <strong>Le vote est ouvert.</strong> Connecte-toi avec Google pour enregistrer ton classement dans chaque catégorie.
+        </div>
+        <a class="btn btn--primary btn--sm" href="{% url 'accounts:voter_login' %}?next={% url 'awards:ballot' %}">{% icon "vote" %} Voter</a>
+      </div>
+    {% elif is_vote_upcoming %}
+      <div class="notice notice--warn" style="margin-bottom:1.25rem; align-items:center; flex-wrap:wrap">
+        {% icon "clock" %}
+        <div style="flex:1; min-width:200px">
+          <strong>Le vote ouvre le {{ edition.opens_at|date:"j F Y à H:i" }}.</strong> En attendant, découvre les nominés et fais ton pronostic.
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="filter-bar" data-filter-bar role="tablist" aria-label="Filtrer par famille de catégories">
+      <button class="filter-chip is-active" type="button" data-filter="all" aria-pressed="true">
+        Toutes <span class="filter-chip__count">{{ categories|length }}</span>
+      </button>
+      {% for key, label in groups %}
+        <button class="filter-chip" type="button" data-filter="{{ key }}" aria-pressed="false">
+          {{ label }} <span class="filter-chip__count">{{ group_counts|get_item:key }}</span>
+        </button>
+      {% endfor %}
+    </div>
+
+    <div class="cat-grid" data-filter-items>
+      {% for category in categories %}
+        <article class="cat-card" data-group="{{ category.group }}" data-reveal data-reveal-delay="{{ forloop.counter0|divisibleby:3|yesno:'0,1' }}">
+          <a class="cat-card__link" href="{{ category.get_absolute_url }}">
+            <span class="cat-card__kanji kanji" aria-hidden="true">{{ category.kanji }}</span>
+            <span class="cat-card__top">
+              <span class="cat-card__num">{{ forloop.counter|stringformat:"02d" }}</span>
+              <span class="pill pill--wine">{{ category.group_label }}</span>
+            </span>
+            <span class="cat-card__name">{{ category.name }}</span>
+            <span class="cat-card__desc">{{ category.description }}</span>
+            <span class="cat-card__foot">
+              <span class="cat-card__thumbs" aria-hidden="true">
+                {% for nominee in category.preview_nominees %}
+                  <img src="{{ nominee.image_url }}" alt="" loading="lazy">
+                {% endfor %}
+                {% if category.nominee_count > 3 %}
+                  <span class="cat-card__more">+{{ category.nominee_count|add:"-3" }}</span>
+                {% endif %}
+              </span>
+              <span class="cat-card__status">
+                {% if category.voted %}
+                  <span class="pill pill--ok">{% icon "check" %} Classé</span>
+                {% endif %}
+                <span class="cat-card__cta">
+                  {% if category.voted %}{% if is_vote_open %}Modifier{% else %}Voir{% endif %}{% else %}Classer{% endif %} {% icon "arrow-right" %}
+                </span>
+              </span>
+            </span>
+          </a>
+        </article>
+      {% endfor %}
+    </div>
+    <p class="muted tiny" data-filter-empty hidden style="text-align:center; padding:2rem 0">Aucune catégorie dans cette famille.</p>
+  </div>
+</section>
+{% endblock %}

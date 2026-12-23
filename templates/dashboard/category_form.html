@@ -1,0 +1,96 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Nouvelle catégorie — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Crée une catégorie, puis ajoute-lui entre 4 et 15 nominés. Elle n'apparaîtra au vote que si elle est active et complète.
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:categories' %}">{% icon "arrow-left" %} Retour aux catégories</a>
+  </div>
+</div>
+
+<div class="dash-grid dash-grid--sidebar">
+  <section class="dash-card">
+    <div class="dash-card__head">
+      <div>
+        <div class="dash-card__title">{% icon "sparkles" %} Nouvelle catégorie</div>
+        <div class="dash-card__sub">Le slug est généré automatiquement à partir du nom</div>
+      </div>
+    </div>
+    <div class="dash-card__body">
+      <form method="post" action="" class="form-stack" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="notice notice--danger">
+            {% icon "alert" %}
+            <div>{{ form.non_field_errors|join:" " }}</div>
+          </div>
+        {% endif %}
+
+        <div class="field {% if form.name.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+          {{ form.name }}
+          {% for error in form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="field {% if form.group.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.group.id_for_label }}">{{ form.group.label }}</label>
+          {{ form.group }}
+          {% if form.group.help_text %}<span class="field-help">{{ form.group.help_text }}</span>{% endif %}
+          {% for error in form.group.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="field {% if form.description.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.description.id_for_label }}">{{ form.description.label }} <span class="field-optional">facultatif</span></label>
+          {{ form.description }}
+          {% if form.description.help_text %}<span class="field-help">{{ form.description.help_text }}</span>{% endif %}
+          {% for error in form.description.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="field {% if form.kanji.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.kanji.id_for_label }}">{{ form.kanji.label }} <span class="field-optional">facultatif</span></label>
+          {{ form.kanji }}
+          {% if form.kanji.help_text %}<span class="field-help">{{ form.kanji.help_text }}</span>{% endif %}
+          {% for error in form.kanji.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="field {% if form.is_active.errors %}has-error{% endif %}">
+          <label class="checkbox-row" for="{{ form.is_active.id_for_label }}">
+            {{ form.is_active }}
+            <span>
+              <span>{{ form.is_active.label|capfirst }}</span>
+              <span class="field-help">{{ form.is_active.help_text }}</span>
+            </span>
+          </label>
+          {% for error in form.is_active.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn--wine" type="submit">{% icon "plus" %} Créer la catégorie</button>
+          <a class="btn btn--outline" href="{% url 'dashboard:categories' %}">Annuler</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <aside class="dash-stack">
+    <div class="edit-sticky-note">
+      {% icon "info" %}
+      <div>
+        <strong>Bon à savoir.</strong> L'ordre d'affichage se règle ensuite depuis la liste des catégories. Tu pourras ajouter les nominés juste après la création.
+      </div>
+    </div>
+    <div class="form-hint-box">
+      {% icon "sparkles" %}
+      <div>
+        Exemples de familles : <strong>Œuvres</strong> (anime, film), <strong>Personnages</strong>, <strong>Moments &amp; musique</strong> (générique, scène marquante).
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

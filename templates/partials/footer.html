@@ -1,0 +1,53 @@
+{% load static ui %}
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__top">
+      <div>
+        <div class="site-footer__brand">
+          <img src="{% static 'img/logo-emblem.png' %}" alt="" width="56" height="56">
+          <div>
+            <div class="site-footer__title">Anime <span>Awards</span> {{ edition.year }}</div>
+            <div class="tiny" style="color: rgba(246,239,226,.55); letter-spacing:.1em; text-transform:uppercase; font-weight:700">{{ edition.club_name }}</div>
+          </div>
+        </div>
+        <p class="site-footer__tagline">{{ edition.tagline }} Un vote transparent, deux regards : les membres du club et le grand public. À toi de classer tes favoris.</p>
+      </div>
+      <div class="site-footer__cols">
+        <div class="site-footer__col">
+          <h3>Explorer</h3>
+          <a href="{% url 'awards:categories' %}">Les catégories</a>
+          <a href="{% url 'awards:ballot' %}">Mon bulletin</a>
+          <a href="{% url 'awards:results' %}">Palmarès</a>
+          <a href="{% url 'awards:rules' %}">Règlement du vote</a>
+        </div>
+        <div class="site-footer__col">
+          <h3>Participer</h3>
+          {% if user.is_authenticated and user.is_voter %}
+            <a href="{% url 'awards:ballot' %}">Continuer mon classement</a>
+            <a href="{% url 'awards:categories' %}">Découvrir les nominés</a>
+          {% else %}
+            <a href="{% url 'accounts:voter_login' %}?next={% url 'awards:ballot' %}">Se connecter pour voter</a>
+            <a href="{% url 'accounts:voter_login' %}">Connexion votant</a>
+          {% endif %}
+          <a href="{% url 'dashboard:login' %}">Espace organisateurs</a>
+        </div>
+        <div class="site-footer__col">
+          <h3>Édition {{ edition.year }}</h3>
+          <span class="tiny" style="display:block; color: rgba(246,239,226,.65); padding:.28rem 0">
+            Vote : 19 déc. → 31 déc. {{ edition.year }}
+          </span>
+          <span class="tiny" style="display:block; color: rgba(246,239,226,.65); padding:.28rem 0">
+            {{ edition.club_name }} · ESGIS
+          </span>
+          <span class="tiny" style="display:block; color: rgba(246,239,226,.65); padding:.28rem 0">
+            Fait avec passion par le club
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="site-footer__bottom">
+      <span>© {{ edition.year }} {{ edition.club_name }} — Tous droits réservés.</span>
+      <span>Un vote, une voix. Bulletin confidentiel.</span>
+    </div>
+  </div>
+</footer>

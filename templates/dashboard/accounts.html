@@ -1,0 +1,188 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Comptes — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Retrouve tous les comptes de l'édition : votants internes et externes, organisateurs et comptes bloqués.
+    Les organisateurs voient le nombre de votes exprimés, jamais le détail des bulletins.
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:participation' %}">{% icon "activity" %} Participation</a>
+    {% if is_super %}
+      <a class="btn btn--wine btn--sm" href="{% url 'dashboard:admins' %}">{% icon "shield" %} Administrateurs</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="toolbar toolbar--between" style="margin-bottom:.75rem">
+  <div class="tabs" role="tablist" aria-label="Filtrer les comptes">
+    {% for key, label in tabs %}
+      <a class="tab {% if tab == key %}is-active{% endif %}" href="?tab={{ key }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}" role="tab" aria-selected="{% if tab == key %}true{% else %}false{% endif %}">
+        {{ label }} <span class="tab__count">{{ counts|get_item:key }}</span>
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="toolbar toolbar--between">
+  <form class="search-box" method="get" action="{% url 'dashboard:accounts' %}" role="search">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    {% icon "search" %}
+    <input class="field-input" type="search" name="q" value="{{ query }}" placeholder="Rechercher un nom ou un e-mail…" aria-label="Rechercher un compte">
+  </form>
+  <div class="dash-actions">
+    {% if query %}
+      <a class="btn btn--outline btn--sm" href="?tab={{ tab }}">{% icon "x" %} Effacer</a>
+    {% endif %}
+    <span class="pill pill--wine">{{ total_results }} compte{{ total_results|pluralize }}</span>
+  </div>
+</div>
+
+{% if not is_super %}
+  <div class="notice notice--info" style="margin-bottom:1rem">
+    {% icon "lock" %}
+    <div>
+      <strong>Lecture seule.</strong> La correction des profils et le blocage des comptes sont réservés au super admin. Tu peux consulter et filtrer la liste.
+    </div>
+  </div>
+{% endif %}
+
+<section class="dash-card">
+  <div class="dash-card__head">
+    <div>
+      <div class="dash-card__title">{% icon "users" %} Liste des comptes</div>
+      <div class="dash-card__sub">
+        {% if query %}Résultats pour « {{ query }} »{% else %}Triés du plus récent au plus ancien{% endif %}
+      </div>
+    </div>
+    <span class="pill pill--light">{{ tab }}</span>
+  </div>
+
+  {% if accounts %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Compte</th>
+            <th>Profil</th>
+            <th class="is-right">Votes</th>
+            <th>Inscrit le</th>
+            <th>Statut</th>
+            {% if is_super %}<th class="is-right">Actions</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for account in accounts %}
+            <tr>
+              <td>
+                <div class="table-entity">
+                  <span class="avatar avatar--sm avatar--tone-{{ account.id|avatar_tone }}">
+                    {% if account.avatar_url %}<img src="{{ account.avatar_url }}" alt="">{% else %}{{ account.initials }}{% endif %}
+                  </span>
+                  <span class="table-entity__body">
+                    <span class="table-entity__name">{{ account.display_name }}</span>
+                    <span class="table-entity__meta">{{ account.email }}</span>
+                  </span>
+                </div>
+              </td>
+              <td class="is-nowrap">
+                {% if account.role == 'super_admin' %}
+                  <span class="pill pill--wine">{% icon "shield" %} Super admin</span>
+                {% elif account.role == 'admin' %}
+                  <span class="pill pill--wine">Admin</span>
+                {% elif account.is_internal %}
+                  <span class="pill pill--gold">Interne · 65 %</span>
+                {% else %}
+                  <span class="pill pill--light">Externe · 35 %</span>
+                {% endif %}
+              </td>
+              <td class="is-right is-nowrap">{{ account.votes_count }}</td>
+              <td class="is-nowrap">{{ account.created_at|date:"j M Y" }}</td>
+              <td class="is-nowrap">
+                {% if account.is_blocked %}
+                  <span class="pill pill--danger">Bloqué</span>
+                {% elif not account.is_active %}
+                  <span class="pill pill--warn">Désactivé</span>
+                {% else %}
+                  <span class="pill pill--ok">Actif</span>
+                {% endif %}
+              </td>
+              {% if is_super %}
+                <td>
+                  <div class="table-actions">
+                    <a class="icon-action" href="{% url 'dashboard:account_edit' account.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="Corriger le profil de {{ account.display_name }}" title="Corriger le profil">{% icon "edit" %}</a>
+                    {% if account.pk == user.pk %}
+                      <span class="icon-action" style="opacity:.35; pointer-events:none" title="Ton propre compte">{% icon "user" %}</span>
+                    {% elif account.role == 'super_admin' %}
+                      <span class="icon-action" style="opacity:.35; pointer-events:none" title="Un super admin ne peut pas être bloqué">{% icon "lock" %}</span>
+                    {% else %}
+                      <form method="post" action="{% url 'dashboard:account_toggle_block' account.pk %}"
+                            data-confirm="{% if account.is_blocked %}Débloquer le compte de {{ account.display_name }} ?{% else %}Bloquer le compte de {{ account.display_name }} ? Ses votes déjà exprimés sont conservés.{% endif %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        {% if account.is_blocked %}
+                          <button class="icon-action" type="submit" aria-label="Débloquer {{ account.display_name }}" title="Débloquer">{% icon "check-circle" %}</button>
+                        {% else %}
+                          <button class="icon-action icon-action--danger" type="submit" aria-label="Bloquer {{ account.display_name }}" title="Bloquer">{% icon "lock" %}</button>
+                        {% endif %}
+                      </form>
+                    {% endif %}
+                  </div>
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+      <div style="padding:0 1.1rem 1.1rem">
+        <nav class="pagination" aria-label="Pagination des comptes">
+          {% if page_obj.has_previous %}
+            <a class="pagination__item" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Page précédente">{% icon "chevron-left" %}</a>
+          {% else %}
+            <span class="pagination__item is-disabled">{% icon "chevron-left" %}</span>
+          {% endif %}
+
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <span class="pagination__item is-active" aria-current="page">{{ num }}</span>
+            {% else %}
+              <a class="pagination__item" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ num }}">{{ num }}</a>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+            <a class="pagination__item" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}" aria-label="Page suivante">{% icon "chevron-right" %}</a>
+          {% else %}
+            <span class="pagination__item is-disabled">{% icon "chevron-right" %}</span>
+          {% endif %}
+
+          <span class="pagination__info">
+            Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }} · {{ total_results }} compte{{ total_results|pluralize }} au total
+          </span>
+        </nav>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="table-empty">
+      <div class="empty-state" style="padding:1rem 0; box-shadow:none; border:0; background:transparent">
+        <span class="empty-state__icon">{% icon "users" %}</span>
+        <h3>Aucun compte trouvé</h3>
+        <p>
+          {% if query %}
+            Aucun compte ne correspond à « {{ query }} » dans cet onglet.
+          {% else %}
+            Aucun compte dans cet onglet pour le moment.
+          {% endif %}
+        </p>
+        <a class="btn btn--wine" href="{% url 'dashboard:accounts' %}">Voir tous les comptes</a>
+      </div>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

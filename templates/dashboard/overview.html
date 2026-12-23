@@ -1,0 +1,349 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Vue d'ensemble — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Bonjour {{ user.short_name }}. Voici l'état de l'édition {{ edition.year }} en un coup d'œil : participation, avancement des catégories et derniers événements.
+    {% if live_preview %}En tant que super admin, tu vois un aperçu des scores en direct.{% endif %}
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:categories' %}">{% icon "sparkles" %} Catégories</a>
+    {% if is_super %}
+      <a class="btn btn--wine btn--sm" href="{% url 'dashboard:schedule' %}">{% icon "calendar" %} Horaires &amp; publication</a>
+    {% else %}
+      <a class="btn btn--wine btn--sm" href="{% url 'dashboard:participation' %}">{% icon "activity" %} Participation</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="kpi-grid kpi-grid--4" style="margin-bottom:1rem">
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon">{% icon "users" %}</span>
+      <span class="pill pill--wine">Inscrits</span>
+    </div>
+    <span class="kpi__label">Comptes votants</span>
+    <span class="kpi__value">{{ stats.registered_total }}</span>
+    <span class="kpi__hint"><strong>{{ stats.registered_internal }}</strong> internes · <strong>{{ stats.registered_external }}</strong> externes</span>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--vermilion">{% icon "vote" %}</span>
+      <span class="pill pill--ok">{{ stats.participation_rate|pct }}</span>
+    </div>
+    <span class="kpi__label">Ont voté</span>
+    <span class="kpi__value">{{ stats.voters_who_voted }}<small>/ {{ stats.registered_total }}</small></span>
+    <span class="kpi__hint"><strong>{{ stats.voted_internal }}</strong> internes · <strong>{{ stats.voted_external }}</strong> externes</span>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--gold">{% icon "chart" %}</span>
+      <span class="pill pill--warn">{{ stats.internal_share|pct }} internes</span>
+    </div>
+    <span class="kpi__label">Votes exprimés</span>
+    <span class="kpi__value">{{ stats.total_votes }}</span>
+    <span class="kpi__hint">Toutes catégories confondues</span>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--ok">{% icon "sparkles" %}</span>
+      <span class="pill {% if ready_count == active_count and active_count %}pill--ok{% else %}pill--warn{% endif %}">
+        {% if ready_count == active_count and active_count %}Prêtes{% else %}À vérifier{% endif %}
+      </span>
+    </div>
+    <span class="kpi__label">Catégories prêtes</span>
+    <span class="kpi__value">{{ ready_count }}<small>/ {{ active_count }} actives</small></span>
+    <span class="kpi__hint">Chacune doit compter 4 à 15 nominés</span>
+  </div>
+</div>
+
+{% if not_ready %}
+  <div class="notice notice--warn" style="margin-bottom:1rem; flex-wrap:wrap; align-items:center">
+    {% icon "alert" %}
+    <div style="flex:1; min-width:220px">
+      <strong>{{ not_ready|length }} catégorie{{ not_ready|length|pluralize }} active{{ not_ready|length|pluralize }} à compléter.</strong>
+      {% for c in not_ready %}{{ c.name }} ({{ c.nominee_total }}/4–15){% if not forloop.last %} · {% endif %}{% endfor %}
+    </div>
+    <a class="btn btn--wine btn--sm" href="{% url 'dashboard:categories' %}">Corriger</a>
+  </div>
+{% endif %}
+
+<div class="dash-grid dash-grid--sidebar">
+  <div class="dash-stack">
+    <section class="state-card">
+      <span class="state-card__eyebrow">État du vote</span>
+      <h2 class="state-card__title">
+        {% if vote_state == 'open' %}Le vote est ouvert
+        {% elif vote_state == 'upcoming' %}Le vote approche
+        {% else %}Le vote est clôturé{% endif %}
+      </h2>
+      <p class="state-card__text">
+        {% if vote_state == 'open' %}
+          Ouvert le {{ edition.opens_at|date:"j F Y à H:i" }} · clôture automatique le {{ edition.closes_at|date:"j F Y à H:i" }}.
+          {% if published %}Palmarès publié le {{ edition.results_published_at|date:"j F Y à H:i" }}.{% else %}Le palmarès n'est pas encore publié.{% endif %}
+        {% elif vote_state == 'upcoming' %}
+          Le vote s'ouvrira automatiquement le {{ edition.opens_at|date:"j F Y à H:i" }} et se clôturera le {{ edition.closes_at|date:"j F Y à H:i" }}.
+        {% else %}
+          Clôturé le {{ edition.closes_at|date:"j F Y à H:i" }}. {% if published %}Palmarès publié.{% else %}Le palmarès est prêt à être publié (ou en attente de relecture).{% endif %}
+        {% endif %}
+      </p>
+      {% if countdown_target_iso %}
+        <div class="state-countdown" data-countdown data-target="{{ countdown_target_iso }}" data-kind="{{ countdown_kind }}">
+          <div class="state-countdown__box"><span class="state-countdown__num" data-unit="days">--</span><span class="state-countdown__unit">Jours</span></div>
+          <div class="state-countdown__box"><span class="state-countdown__num" data-unit="hours">--</span><span class="state-countdown__unit">Heures</span></div>
+          <div class="state-countdown__box"><span class="state-countdown__num" data-unit="minutes">--</span><span class="state-countdown__unit">Min</span></div>
+          <div class="state-countdown__box"><span class="state-countdown__num" data-unit="seconds">--</span><span class="state-countdown__unit">Sec</span></div>
+        </div>
+      {% endif %}
+      <div class="state-card__actions">
+        {% if is_super %}
+          <a class="btn btn--cream btn--sm" href="{% url 'dashboard:schedule' %}">{% icon "calendar" %} Gérer les horaires</a>
+          {% if published %}
+            <a class="btn btn--ghost-light btn--sm" href="{% url 'awards:results' %}" target="_blank" rel="noopener">{% icon "trophy" %} Voir le palmarès public</a>
+          {% endif %}
+        {% else %}
+          <span class="pill pill--light">{% icon "lock" %} Seul le super admin peut modifier les horaires</span>
+        {% endif %}
+      </div>
+    </section>
+
+    <div class="dash-grid dash-grid--2">
+      <section class="dash-card">
+        <div class="dash-card__head">
+          <div>
+            <div class="dash-card__title">{% icon "users" %} Répartition par profil</div>
+            <div class="dash-card__sub">Inscriptions et votants effectifs</div>
+          </div>
+        </div>
+        <div class="dash-card__body">
+          <div class="split-stat">
+            <div class="split-row">
+              <div class="split-row__head">
+                <span class="split-row__label">Inscrits internes</span>
+                <span class="split-row__value">{{ stats.registered_internal }} <span>/ {{ stats.registered_total }}</span></span>
+              </div>
+              <div class="progress"><div class="progress__fill" style="width: {% if stats.registered_total %}{{ stats.registered_internal|div:stats.registered_total|mul:100|bar_width }}{% else %}0{% endif %}%"></div></div>
+            </div>
+            <div class="split-row split-row--external">
+              <div class="split-row__head">
+                <span class="split-row__label">Inscrits externes</span>
+                <span class="split-row__value">{{ stats.registered_external }} <span>/ {{ stats.registered_total }}</span></span>
+              </div>
+              <div class="progress"><div class="progress__fill" style="width: {% if stats.registered_total %}{{ stats.registered_external|div:stats.registered_total|mul:100|bar_width }}{% else %}0{% endif %}%"></div></div>
+            </div>
+            <div class="split-row">
+              <div class="split-row__head">
+                <span class="split-row__label">Votants internes</span>
+                <span class="split-row__value">{{ stats.voted_internal }} <span>/ {{ stats.registered_internal }}</span></span>
+              </div>
+              <div class="progress"><div class="progress__fill" style="width: {% if stats.registered_internal %}{{ stats.voted_internal|div:stats.registered_internal|mul:100|bar_width }}{% else %}0{% endif %}%"></div></div>
+            </div>
+            <div class="split-row split-row--external">
+              <div class="split-row__head">
+                <span class="split-row__label">Votants externes</span>
+                <span class="split-row__value">{{ stats.voted_external }} <span>/ {{ stats.registered_external }}</span></span>
+              </div>
+              <div class="progress"><div class="progress__fill" style="width: {% if stats.registered_external %}{{ stats.voted_external|div:stats.registered_external|mul:100|bar_width }}{% else %}0{% endif %}%"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="dash-card__foot">
+          <span>Part des internes parmi les votants : <strong>{{ stats.internal_share|pct }}</strong></span>
+          <a class="link-arrow" href="{% url 'dashboard:accounts' %}">Comptes {% icon "arrow-right" %}</a>
+        </div>
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-card__head">
+          <div>
+            <div class="dash-card__title">{% icon "activity" %} Votes par jour</div>
+            <div class="dash-card__sub">Depuis l'ouverture du vote</div>
+          </div>
+          <span class="pill pill--wine">{{ stats.daily_max }} max</span>
+        </div>
+        <div class="dash-card__body">
+          <div class="bar-chart" role="img" aria-label="Nombre de votes par jour">
+            {% for day in stats.daily %}
+              <div class="bar-chart__col" title="{{ day.label }} : {{ day.count }} votes">
+                <span class="bar-chart__value">{{ day.count }}</span>
+                <span class="bar-chart__track"><span class="bar-chart__bar" style="height: {{ day.height }}%"></span></span>
+                <span class="bar-chart__label">{{ day.label }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="dash-card__foot">
+          <span>{{ stats.total_votes }} votes exprimés au total</span>
+          <a class="link-arrow" href="{% url 'dashboard:participation' %}">Détails {% icon "arrow-right" %}</a>
+        </div>
+      </section>
+    </div>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "sparkles" %} Avancement des catégories</div>
+          <div class="dash-card__sub">Votes exprimés et taux de couverture des votants inscrits</div>
+        </div>
+        <a class="link-arrow" href="{% url 'dashboard:participation' %}">Participation {% icon "arrow-right" %}</a>
+      </div>
+      <div class="dash-card__body">
+        {% if category_progress %}
+          <div class="hbar-list">
+            {% for item in category_progress %}
+              <div class="hbar-row">
+                <span class="hbar-row__name">{{ item.category.name }}</span>
+                <span class="hbar-row__value">{{ item.votes }} votes · {{ item.coverage|pct }}</span>
+                <div class="progress"><div class="progress__fill" style="width: {{ item.coverage|bar_width }}%"></div></div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted tiny">Aucune catégorie active et prête pour le moment.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="dash-stack">
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "trophy" %} {% if live_preview %}Scores en direct{% else %}Scores &amp; leaders{% endif %}</div>
+          <div class="dash-card__sub">
+            {% if live_preview %}Aperçu réservé au super admin avant la clôture{% elif can_see_scores %}Classements après clôture{% else %}Visibles uniquement après la clôture{% endif %}
+          </div>
+        </div>
+        {% if can_see_scores %}<span class="pill {% if live_preview %}pill--vermilion{% else %}pill--ok{% endif %}">{% if live_preview %}Aperçu live{% else %}Clôturé{% endif %}</span>{% endif %}
+      </div>
+      <div class="dash-card__body">
+        {% if can_see_scores %}
+          {% if live_leaders %}
+            <div class="leader-list">
+              {% for item in live_leaders %}
+                <div class="leader-row">
+                  <span class="leader-row__thumb">
+                    {% if item.leader %}<img src="{{ item.leader.nominee.image_url }}" alt="" loading="lazy">{% endif %}
+                  </span>
+                  <span class="leader-row__body">
+                    <span class="leader-row__cat">{{ item.category.name }}</span>
+                    <span class="leader-row__name">{% if item.leader %}{{ item.leader.nominee.name }}{% else %}Aucun vote{% endif %}</span>
+                  </span>
+                  {% if item.leader %}
+                    <span class="leader-row__score">{{ item.leader.final_pct|pct }}<small>{{ item.total_votes }} votes</small></span>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="muted tiny">Aucun score disponible : les catégories n'ont pas encore de votes.</p>
+          {% endif %}
+        {% else %}
+          <div class="notice notice--wine">
+            {% icon "lock" %}
+            <div><strong>Scores verrouillés.</strong> En tant qu'admin, tu pourras consulter les classements dès que le vote sera clôturé. Le super admin dispose d'un aperçu en direct.</div>
+          </div>
+        {% endif %}
+      </div>
+      <div class="dash-card__foot">
+        <span>{% if live_preview %}Aperçu confidentiel — ne pas partager.{% else %}Barème : 65 % interne + 35 % externe.{% endif %}</span>
+        <a class="link-arrow" href="{% url 'dashboard:scores' %}">Voir les scores {% icon "arrow-right" %}</a>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div class="dash-card__title">{% icon "flame" %} Pics inhabituels</div>
+        <a class="link-arrow" href="{% url 'dashboard:participation' %}">Contrôle {% icon "arrow-right" %}</a>
+      </div>
+      <div class="dash-card__body">
+        {% if spikes %}
+          {% for spike in spikes %}
+            <div class="spike-mini">
+              {% icon "alert" %}
+              <div>
+                <div class="spike-mini__title">{{ spike.count }} votes le {{ spike.date_label }} · {{ spike.hour_label }}</div>
+                <div class="spike-mini__text">{{ spike.distinct_voters }} votant·e·s distincts · {{ spike.ratio|floatformat:1 }}× la moyenne horaire</div>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="notice notice--success">
+            {% icon "check-circle" %}
+            <div><strong>Rien d'anormal.</strong> Aucun pic de votes inhabituel n'a été détecté pour l'instant.</div>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div class="dash-card__title">{% icon "clock" %} Derniers événements</div>
+        <a class="link-arrow" href="{% url 'dashboard:journal' %}">Journal {% icon "arrow-right" %}</a>
+      </div>
+      <div class="dash-card__body">
+        {% if recent_logs %}
+          <div class="log-list">
+            {% for log in recent_logs %}
+              <div class="log-item">
+                <span class="log-item__dot">{% icon "activity" %}</span>
+                <div class="log-item__body">
+                  <div class="log-item__action">{{ log.action }}</div>
+                  {% if log.target_label %}<div class="log-item__target">{{ log.target_label }}</div>{% endif %}
+                  <div class="log-item__meta">{{ log.created_at|date:"j M Y · H:i" }}{% if log.actor %} · {{ log.actor.display_name }}{% endif %}</div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted tiny">Aucune activité enregistrée pour le moment.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div class="dash-card__title">{% icon "link" %} Raccourcis</div>
+      </div>
+      <div class="dash-card__body">
+        <div class="quick-tiles">
+          <a class="quick-tile" href="{% url 'dashboard:categories' %}">
+            <span class="quick-tile__icon">{% icon "sparkles" %}</span>
+            <span class="quick-tile__title">Catégories &amp; nominés</span>
+            <span class="quick-tile__hint">{{ active_count }} actives · {{ categories|length }} au total</span>
+          </a>
+          <a class="quick-tile" href="{% url 'dashboard:animes' %}">
+            <span class="quick-tile__icon">{% icon "image" %}</span>
+            <span class="quick-tile__title">Bibliothèque d'animes</span>
+            <span class="quick-tile__hint">Affiches et fiches œuvres</span>
+          </a>
+          <a class="quick-tile" href="{% url 'dashboard:participation' %}">
+            <span class="quick-tile__icon">{% icon "activity" %}</span>
+            <span class="quick-tile__title">Participation</span>
+            <span class="quick-tile__hint">Votes/jour, profils, contrôle</span>
+          </a>
+          {% if is_super %}
+            <a class="quick-tile" href="{% url 'dashboard:admins' %}">
+              <span class="quick-tile__icon">{% icon "shield" %}</span>
+              <span class="quick-tile__title">Administrateurs</span>
+              <span class="quick-tile__hint">Créer un compte admin</span>
+            </a>
+          {% else %}
+            <a class="quick-tile" href="{% url 'dashboard:journal' %}">
+              <span class="quick-tile__icon">{% icon "clock" %}</span>
+              <span class="quick-tile__title">Journal d'activité</span>
+              <span class="quick-tile__hint">Tracer les actions</span>
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

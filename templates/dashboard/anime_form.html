@@ -1,0 +1,125 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}{% if is_create %}Ajouter un anime{% else %}Modifier {{ anime.title }}{% endif %} — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    {% if is_create %}
+      Ajoute une œuvre à la bibliothèque : son affiche pourra être réutilisée comme image pour les nominés qui y sont rattachés.
+    {% else %}
+      Mets à jour la fiche de « {{ anime.title }} ». Les nominés liés utilisent automatiquement la nouvelle affiche s'ils n'ont pas d'image propre.
+    {% endif %}
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:animes' %}">{% icon "arrow-left" %} Bibliothèque</a>
+  </div>
+</div>
+
+<div class="dash-grid dash-grid--sidebar">
+  <section class="dash-card">
+    <div class="dash-card__head">
+      <div>
+        <div class="dash-card__title">{% icon "image" %} {% if is_create %}Nouvel anime{% else %}Fiche de l'anime{% endif %}</div>
+        <div class="dash-card__sub">Les champs marqués « facultatif » peuvent rester vides</div>
+      </div>
+      {% if not is_create %}<span class="pill pill--wine">{{ anime.nominees.count }} nominé{{ anime.nominees.count|pluralize }}</span>{% endif %}
+    </div>
+    <div class="dash-card__body">
+      <form method="post" action="" enctype="multipart/form-data" class="form-stack" data-file-form novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="notice notice--danger">
+            {% icon "alert" %}
+            <div>{{ form.non_field_errors|join:" " }}</div>
+          </div>
+        {% endif %}
+
+        <div class="field-row">
+          <div class="field {% if form.title.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+            {{ form.title }}
+            {% for error in form.title.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+          <div class="field {% if form.original_title.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.original_title.id_for_label }}">{{ form.original_title.label }} <span class="field-optional">facultatif</span></label>
+            {{ form.original_title }}
+            {% for error in form.original_title.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field {% if form.year.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.year.id_for_label }}">{{ form.year.label }} <span class="field-optional">facultatif</span></label>
+            {{ form.year }}
+            {% for error in form.year.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+          <div class="field {% if form.studio.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.studio.id_for_label }}">{{ form.studio.label }} <span class="field-optional">facultatif</span></label>
+            {{ form.studio }}
+            {% for error in form.studio.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+        </div>
+
+        <div class="field {% if form.genres.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.genres.id_for_label }}">{{ form.genres.label }} <span class="field-optional">facultatif</span></label>
+          {{ form.genres }}
+          <span class="field-help">{{ form.genres.help_text }}</span>
+          {% for error in form.genres.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="field {% if form.synopsis.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.synopsis.id_for_label }}">{{ form.synopsis.label }} <span class="field-optional">facultatif</span></label>
+          {{ form.synopsis }}
+          {% for error in form.synopsis.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="field {% if form.cover.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.cover.id_for_label }}">{{ form.cover.label }}{% if not is_create %} <span class="field-optional">remplacer</span>{% endif %}</label>
+          {% if not is_create and anime.cover %}
+            <div class="upload-preview">
+              <img src="{{ anime.cover.url }}" alt="" data-file-preview>
+              <div class="upload-preview__label">Affiche actuelle de « {{ anime.title }} ». Choisis un fichier ci-dessous pour la remplacer.</div>
+            </div>
+          {% else %}
+            <div class="upload-preview" data-file-preview-wrap hidden>
+              <img src="" alt="" data-file-preview>
+              <div class="upload-preview__label">Aperçu de l'affiche sélectionnée</div>
+            </div>
+          {% endif %}
+          {{ form.cover }}
+          {% for error in form.cover.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn--wine" type="submit">{% icon "check" %} {% if is_create %}Ajouter l'anime{% else %}Enregistrer les modifications{% endif %}</button>
+          <a class="btn btn--outline" href="{% url 'dashboard:animes' %}">Annuler</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <aside class="dash-stack">
+    {% if not is_create %}
+      <section class="dash-card">
+        <div class="dash-card__head">
+          <div class="dash-card__title">{% icon "eye" %} Aperçu de l'affiche</div>
+        </div>
+        <div class="dash-card__body">
+          <div style="border-radius:14px; overflow:hidden; max-width:240px; margin-inline:auto; border:1px solid var(--line); background:var(--wine)">
+            <img src="{{ anime.cover.url }}" alt="{{ anime.title }}" style="width:100%; aspect-ratio:3/4; object-fit:cover" data-file-preview>
+          </div>
+        </div>
+      </section>
+    {% endif %}
+    <div class="edit-sticky-note">
+      {% icon "info" %}
+      <div>
+        <strong>Conseil.</strong> Privilégie une affiche verticale (format 3:4) en JPG, PNG ou WebP. Les genres se séparent par des virgules, par exemple « Fantasy, Aventure, Drame ».
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

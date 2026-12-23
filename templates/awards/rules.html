@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% load ui %}
+
+{% block title %}Règlement du vote — {{ edition.title }}{% endblock %}
+{% block meta_description %}Toutes les règles des Anime Awards {{ edition.year }} : profils votants, classement top 5, fenêtre de vote, égalités et confidentialité.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <span class="page-hero__kanji kanji" aria-hidden="true">規則</span>
+  <div class="container">
+    <nav class="crumbs" aria-label="Fil d'Ariane">
+      <a href="{% url 'awards:home' %}">Accueil</a>
+      {% icon "chevron-right" %}
+      <span>Règlement</span>
+    </nav>
+    <div class="page-hero__row">
+      <div>
+        <span class="eyebrow eyebrow--light">{{ edition.club_name }}</span>
+        <h1 class="page-hero__title">Le règlement <span class="serif">du vote</span></h1>
+        <p class="page-hero__lead">
+          Des règles simples, les mêmes pour tout le monde : un compte, un classement par catégorie, un top 5 minimum et des résultats publiés qu'à la fin.
+        </p>
+      </div>
+      <div class="page-hero__aside">
+        <div class="hero-mini-stat"><strong>Top 5</strong><span>Minimum à classer</span></div>
+        <div class="hero-mini-stat"><strong>1</strong><span>Classement par catégorie</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container">
+    <div class="rules-layout">
+      <div class="rules-main">
+        <article class="rule-card" data-reveal>
+          <span class="rule-card__num">01</span>
+          <div class="rule-card__body">
+            <h2>Qui peut voter ?</h2>
+            <p>
+              Le vote est ouvert à toute personne disposant d'un compte Google, via la connexion sécurisée Google. Chaque compte donne droit à <strong>un seul classement par catégorie</strong>. Un compte bloqué par un super admin ne peut plus voter ; ses classements précédemment enregistrés sont conservés dans le décompte.
+            </p>
+            <ul>
+              <li><strong>Votant·e externe</strong> : tout compte créé par la connexion Google classique.</li>
+              <li><strong>Votant·e interne</strong> : compte ayant rejoint le club via le lien secret officiel. Le profil interne est attribué ou corrigé par les organisateurs.</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="rule-card" data-reveal>
+          <span class="rule-card__num">02</span>
+          <div class="rule-card__body">
+            <h2>La fenêtre de vote</h2>
+            <p>
+              Le vote s'ouvre et se ferme <strong>automatiquement</strong> aux dates fixées par le super admin :
+              du <strong>{{ edition.opens_at|date:"j F Y à H:i" }}</strong> au <strong>{{ edition.closes_at|date:"j F Y à H:i" }}</strong> (heure de Cotonou / Porto-Novo).
+            </p>
+            <ul>
+              <li>Aucun vote n'est accepté avant l'ouverture ni après la clôture, même si la page reste ouverte dans un navigateur.</li>
+              <li>Pendant la fenêtre ouverte, chaque votant·e peut <strong>modifier son classement</strong> autant de fois qu'il ou elle le souhaite dans chaque catégorie.</li>
+              <li>Voter dans toutes les catégories est <strong>facultatif</strong> : chaque catégorie compte séparément.</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="rule-card" data-reveal>
+          <span class="rule-card__num">03</span>
+          <div class="rule-card__body">
+            <h2>Comment classer ?</h2>
+            <p>
+              Dans chaque catégorie, tu classes les nominés par ordre de préférence : <strong>au minimum un top 5</strong>, et jusqu'à la totalité si tu le souhaites (top 8, top 10, etc.). Si une catégorie compte moins de 5 nominés, tu les classes tous.
+            </p>
+            <ul>
+              <li>Un nominé ne peut figurer qu'une seule fois dans ton classement.</li>
+              <li>La 1re place rapporte plus de points que la 2e, la 2e plus que la 3e, et ainsi de suite ; un nominé non classé reçoit 0 point.</li>
+              <li>Un seul classement par compte et par catégorie, modifiable jusqu'à la clôture.</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="rule-card" data-reveal>
+          <span class="rule-card__num">04</span>
+          <div class="rule-card__body">
+            <h2>Catégories et nominés</h2>
+            <p>
+              L'édition comporte des catégories réparties en trois familles : <strong>Œuvres</strong>, <strong>Personnages</strong> et <strong>Moments &amp; musique</strong>. Chaque catégorie active présente entre <strong>4 et 15 nominés</strong>, chacun avec un nom et un visuel.
+            </p>
+            <ul>
+              <li>Les catégories qui ne respectent pas ces bornes ne sont pas votables et n'apparaissent pas au vote.</li>
+              <li>Une catégorie désactivée en cours d'édition disparaît du vote, mais les classements déjà enregistrés restent conservés.</li>
+              <li>Un nominé classé par au moins un votant ne peut pas être supprimé.</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="rule-card" data-reveal>
+          <span class="rule-card__num">05</span>
+          <div class="rule-card__body">
+            <h2>Le calcul du score</h2>
+            <p>
+              Dans une catégorie de <strong>N nominés</strong>, la 1re place vaut N points, la 2e N-1, et ainsi de suite. Un nominé non classé reçoit 0 point. Pour chaque groupe de votants — les membres du club et le public externe — on calcule ensuite un pourcentage : points obtenus ÷ (N × nombre de votants du groupe dans la catégorie) × 100.
+            </p>
+            <p>
+              Le score final de chaque nominé combine les résultats des deux groupes selon une pondération définie par l'organisation. <strong>Les pourcentages appliqués aux voix ne sont pas communiqués aux votants</strong> et restent réservés aux organisateurs.
+            </p>
+          </div>
+        </article>
+
+        <article class="rule-card" data-reveal>
+          <span class="rule-card__num">06</span>
+          <div class="rule-card__body">
+            <h2>Égalités et cas particuliers</h2>
+            <ul>
+              <li><strong>Un seul groupe a voté</strong> : le score final repose sur le pourcentage du groupe présent dans la catégorie.</li>
+              <li><strong>Aucun vote dans la catégorie</strong> : tous les nominés ont un score de 0 et aucun vainqueur n'est désigné.</li>
+              <li><strong>Départage</strong> : à score final égal, le pourcentage interne le plus élevé l'emporte ; s'il est identique, le pourcentage externe ; puis l'ordre alphabétique du nom.</li>
+              <li><strong>Égalité parfaite</strong> : si le score final, le pourcentage interne et le pourcentage externe sont strictement identiques, les nominés partagent le rang et sont déclarés ex æquo.</li>
+              <li>Les pourcentages affichés sont arrondis à une décimale ; le classement est calculé sur les valeurs exactes.</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="rule-card" data-reveal>
+          <span class="rule-card__num">07</span>
+          <div class="rule-card__body">
+            <h2>Confidentialité et rôles</h2>
+            <p>
+              Le vote est <strong>secret</strong> : l'interface n'affiche jamais qui a voté pour qui. Les organisateurs ne voient que des statistiques agrégées (participation, votes par jour, répartition par profil, pics inhabituels).
+            </p>
+            <ul>
+              <li><strong>Visiteur</strong> : consulte le site, les catégories et le règlement ; voit le palmarès une fois publié.</li>
+              <li><strong>Admin</strong> : gère catégories, nominés et animes, consulte la participation et les scores uniquement après la clôture.</li>
+              <li><strong>Super admin</strong> : gère aussi les comptes, les administrateurs, les horaires, la publication et voit les scores en direct.</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="rule-card" data-reveal>
+          <span class="rule-card__num">08</span>
+          <div class="rule-card__body">
+            <h2>Publication des résultats</h2>
+            <p>
+              Le palmarès n'est visible par le public qu'après la clôture du vote et la <strong>publication officielle</strong> décidée par le super admin. Avant cela, personne côté public ne peut consulter les scores. Le super admin peut aussi dépublier le palmarès ou replanifier un vote, à condition que le palmarès soit dépublié.
+            </p>
+            <p>
+              Une participation anormalement concentrée sur une courte période est signalée aux organisateurs à titre de contrôle. Pour toute question, rapproche-toi d'un membre du {{ edition.club_name }}.
+            </p>
+          </div>
+        </article>
+      </div>
+
+      <aside class="rules-aside">
+        <div class="rules-side-card">
+          <div class="rules-side-card__title">Dates clés</div>
+          <div class="rules-dates">
+            <div class="rules-date">{% icon "calendar" %} <span>Ouverture : <strong>{{ edition.opens_at|date:"j F Y à H:i" }}</strong></span></div>
+            <div class="rules-date">{% icon "lock" %} <span>Clôture : <strong>{{ edition.closes_at|date:"j F Y à H:i" }}</strong></span></div>
+            <div class="rules-date">{% icon "activity" %} <span>État actuel : <strong>{% if results_public %}Palmarès publié{% else %}{{ vote_state_label }}{% endif %}</strong></span></div>
+          </div>
+        </div>
+
+        <div class="rules-side-card">
+          <div class="rules-side-card__title">Ton classement</div>
+          <div class="formula-card__eq" style="font-size:1rem; margin:.7rem 0">
+            <b>Top 5</b> <span>minimum</span> <span>→</span> <b>tous</b> <span>si tu veux</span>
+          </div>
+          <p>Dans chaque catégorie, classe au moins 5 nominés — ou tous s'il y en a moins — et jusqu'à la totalité si tu le souhaites. Les points sont attribués selon l'ordre de ton classement.</p>
+        </div>
+
+        <div class="rules-side-card rules-side-card--light">
+          <div class="rules-side-card__title">Raccourcis</div>
+          <div class="rules-list-links">
+            <a href="{% url 'awards:categories' %}">Voir les catégories {% icon "arrow-right" %}</a>
+            <a href="{% url 'awards:ballot' %}">Mon bulletin {% icon "arrow-right" %}</a>
+            <a href="{% url 'awards:results' %}">Le palmarès {% icon "arrow-right" %}</a>
+            <a href="{% url 'dashboard:login' %}">Espace organisateurs {% icon "arrow-right" %}</a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

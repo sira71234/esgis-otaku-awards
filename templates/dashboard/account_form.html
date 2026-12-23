@@ -1,0 +1,116 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Corriger le profil de {{ target.display_name }} — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Corrige le nom affiché, l'adresse e-mail ou le profil interne/externe de {{ target.display_name }}. Toute correction de profil recalcule immédiatement les scores.
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{{ next }}">{% icon "arrow-left" %} Retour aux comptes</a>
+  </div>
+</div>
+
+<div class="dash-grid dash-grid--sidebar">
+  <section class="dash-card">
+    <div class="dash-card__head">
+      <div>
+        <div class="dash-card__title">{% icon "edit" %} Profil du compte</div>
+        <div class="dash-card__sub">Les modifications sont journalisées</div>
+      </div>
+      {% if target.is_blocked %}
+        <span class="pill pill--danger">Bloqué</span>
+      {% else %}
+        <span class="pill pill--ok">Actif</span>
+      {% endif %}
+    </div>
+    <div class="dash-card__body">
+      <form method="post" action="" class="form-stack" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        {% if form.non_field_errors %}
+          <div class="notice notice--danger">
+            {% icon "alert" %}
+            <div>{{ form.non_field_errors|join:" " }}</div>
+          </div>
+        {% endif %}
+
+        <div class="field {% if form.display_name.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.display_name.id_for_label }}">{{ form.display_name.label }}</label>
+          {{ form.display_name }}
+          {% for error in form.display_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="field {% if form.email.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+          {{ form.email }}
+          {% for error in form.email.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        {% if form.is_internal %}
+          <div class="field {% if form.is_internal.errors %}has-error{% endif %}">
+            <label class="checkbox-row" for="{{ form.is_internal.id_for_label }}">
+              {{ form.is_internal }}
+              <span>
+                <span>Votant·e interne — voix pondérée à 65 %</span>
+                <span class="field-help">{{ form.is_internal.help_text }}</span>
+              </span>
+            </label>
+            {% for error in form.is_internal.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+        {% else %}
+          <div class="notice notice--info">
+            {% icon "shield" %}
+            <div>
+              <strong>Compte organisateur.</strong> Le rôle ({{ target.profile_label|lower }}) ne se modifie pas ici. Seuls le nom affiché et l'adresse e-mail sont modifiables.
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="form-actions">
+          <button class="btn btn--wine" type="submit">{% icon "check" %} Enregistrer les corrections</button>
+          <a class="btn btn--outline" href="{{ next }}">Annuler</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <aside class="dash-stack">
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div class="dash-card__title">{% icon "user" %} Fiche actuelle</div>
+      </div>
+      <div class="dash-card__body">
+        <div class="table-entity" style="margin-bottom:1rem">
+          <span class="avatar avatar--tone-{{ target.id|avatar_tone }}">{{ target.initials }}</span>
+          <span class="table-entity__body">
+            <span class="table-entity__name">{{ target.display_name }}</span>
+            <span class="table-entity__meta">{{ target.email }}</span>
+          </span>
+        </div>
+        <dl class="meta-list">
+          <div class="meta-row"><dt>Rôle</dt><dd>{{ target.profile_label }}</dd></div>
+          {% if target.is_voter %}
+            <div class="meta-row"><dt>Profil actuel</dt><dd>{% if target.is_internal %}Interne · 65 %{% else %}Externe · 35 %{% endif %}</dd></div>
+          {% endif %}
+          <div class="meta-row"><dt>Votes exprimés</dt><dd>{{ target.votes.count }}</dd></div>
+          <div class="meta-row"><dt>Inscrit le</dt><dd>{{ target.created_at|date:"j F Y à H:i" }}</dd></div>
+          <div class="meta-row"><dt>Statut</dt><dd>{% if target.is_blocked %}Bloqué{% elif target.is_active %}Actif{% else %}Désactivé{% endif %}</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    {% if form.is_internal %}
+      <div class="edit-sticky-note">
+        {% icon "info" %}
+        <div>
+          <strong>Impact du profil.</strong> Un votant interne pèse 65 % du score final, un externe 35 %. Changer ce réglage recalcule aussitôt les classements des catégories où ce compte a classé des nominés.
+        </div>
+      </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

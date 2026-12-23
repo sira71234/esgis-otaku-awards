@@ -1,0 +1,20 @@
+{% load ui %}
+{% if messages %}
+  <div class="toast-stack" data-flash-stack aria-live="polite">
+    {% for message in messages %}
+      <div class="toast toast--{{ message.level_tag|default:'info' }}" data-toast role="status">
+        {% if message.level_tag == 'success' %}
+          {% icon "check-circle" %}
+        {% elif message.level_tag == 'error' %}
+          {% icon "alert" %}
+        {% elif message.level_tag == 'warning' %}
+          {% icon "alert" %}
+        {% else %}
+          {% icon "info" %}
+        {% endif %}
+        <div class="toast__content">{{ message }}</div>
+        <button class="toast__close" type="button" data-toast-close aria-label="Fermer la notification">{% icon "x" %}</button>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}

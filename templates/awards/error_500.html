@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load ui %}
+
+{% block title %}Erreur serveur — Anime Awards{% endblock %}
+{% block meta_description %}Erreur serveur.{% endblock %}
+
+{% block content %}
+<section class="error-page">
+  <div class="error-card">
+    <div class="error-card__code">500</div>
+    <h1 class="error-card__title">Un petit <span class="serif">accroc</span></h1>
+    <p class="error-card__text">
+      Une erreur inattendue est survenue de notre côté. Réessaie dans quelques instants : le vote et les catégories seront de nouveau accessibles.
+    </p>
+    <div class="error-card__actions">
+      <a class="btn btn--primary" href="{% url 'awards:home' %}">{% icon "home" %} Retour à l'accueil</a>
+      <a class="btn btn--outline" href="{% url 'awards:categories' %}">Voir les catégories</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

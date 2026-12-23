@@ -1,0 +1,297 @@
+from urllib.parse import urlencode
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from .models import ClubInvite, User
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class UserModelTests(TestCase):
+    def test_role_flags_stay_synced(self):
+        voter = User.objects.create_user(email="Voter@Example.com", password="MotDePasse2026!")
+        self.assertEqual(voter.email, "voter@example.com")
+        self.assertEqual(voter.role, User.Role.VOTER)
+        self.assertFalse(voter.is_staff)
+        self.assertFalse(voter.is_superuser)
+        self.assertTrue(voter.is_voter)
+
+        admin = User.objects.create_user(
+            email="admin@example.com", password="MotDePasse2026!", role=User.Role.ADMIN
+        )
+        self.assertTrue(admin.is_staff)
+        self.assertFalse(admin.is_superuser)
+
+        super_admin = User.objects.create_superuser(email="super@example.com", password="MotDePasse2026!")
+        self.assertEqual(super_admin.role, User.Role.SUPER_ADMIN)
+        self.assertTrue(super_admin.is_staff)
+        self.assertTrue(super_admin.is_superuser)
+
+        # Changing the business role through save() realigns Django flags.
+        voter.role = User.Role.ADMIN
+        voter.save()
+        self.assertTrue(voter.is_staff)
+        self.assertFalse(voter.is_superuser)
+
+    def test_profile_helpers(self):
+        user = User.objects.create_user(
+            email="awa.diop@example.com",
+            display_name="Awa Diop",
+            is_internal=True,
+        )
+        self.assertEqual(user.initials, "AD")
+        self.assertEqual(user.short_name, "Awa")
+        self.assertEqual(user.profile_label, "Interne")
+        self.assertFalse(hasattr(user, "weight_label"))
+
+        external = User.objects.create_user(email="kossi@example.com", display_name="Kossi Mensah")
+        self.assertEqual(external.profile_label, "Externe")
+        self.assertFalse(hasattr(external, "weight_label"))
+
+        admin = User.objects.create_user(
+            email="orga@example.com", display_name="Orga", role=User.Role.ADMIN
+        )
+        self.assertEqual(admin.profile_label, "Admin")
+        self.assertFalse(admin.is_voter)
+        self.assertTrue(admin.is_admin_role)
+
+    def test_blocked_role_helpers(self):
+        admin = User.objects.create_user(
+            email="orga@example.com", password="MotDePasse2026!", role=User.Role.ADMIN
+        )
+        admin.is_blocked = True
+        admin.save(update_fields=["is_blocked"])
+        self.assertFalse(admin.is_admin_role)
+        self.assertFalse(admin.is_super_admin_role)
+
+
+@override_settings(
+    PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
+    GOOGLE_ENABLED=False,
+    DEMO_AUTH=True,
+)
+class ClubInviteTests(TestCase):
+    def setUp(self):
+        self.invite = ClubInvite.objects.create(code="CLUB-TEST-2026", label="Lien de test")
+        self.external = User.objects.create_user(
+            email="externe@example.com",
+            password="MotDePasse2026!",
+            display_name="Externe Test",
+            is_internal=False,
+        )
+        self.internal = User.objects.create_user(
+            email="interne@example.com",
+            password="MotDePasse2026!",
+            display_name="Interne Test",
+            is_internal=True,
+        )
+        self.admin = User.objects.create_user(
+            email="admin@example.com",
+            password="MotDePasse2026!",
+            display_name="Admin Test",
+            role=User.Role.ADMIN,
+        )
+
+    def invite_url(self, code="CLUB-TEST-2026"):
+        return reverse("accounts:club_invite", kwargs={"code": code})
+
+    def test_anonymous_link_then_login_promotes_to_internal(self):
+        response = self.client.get(self.invite_url())
+        self.assertRedirects(
+            response,
+            reverse("accounts:voter_login") + "?" + urlencode({"next": reverse("awards:ballot")}),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(self.client.session.get("club_invite_code"), self.invite.code)
+
+        response = self.client.post(
+            reverse("accounts:demo_login"),
+            {"email": self.external.email, "next": reverse("awards:ballot")},
+        )
+        self.assertRedirects(response, reverse("awards:ballot"), fetch_redirect_response=False)
+        self.external.refresh_from_db()
+        self.assertTrue(self.external.is_internal)
+        self.assertNotIn("club_invite_code", self.client.session)
+
+    def test_logged_in_external_is_promoted_immediately(self):
+        self.client.force_login(self.external)
+        response = self.client.get(self.invite_url(), follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.external.refresh_from_db()
+        self.assertTrue(self.external.is_internal)
+        html = response.content.decode()
+        for forbidden in ["60 %", "40 %", "65 %", "35 %", "pèse", "pèsera"]:
+            self.assertNotIn(forbidden, html)
+
+    def test_logged_in_internal_stays_internal(self):
+        self.client.force_login(self.internal)
+        response = self.client.get(self.invite_url())
+        self.assertRedirects(response, reverse("awards:ballot"), fetch_redirect_response=False)
+        self.internal.refresh_from_db()
+        self.assertTrue(self.internal.is_internal)
+
+    def test_admin_visiting_link_goes_to_dashboard(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(self.invite_url())
+        self.assertRedirects(response, reverse("dashboard:overview"), fetch_redirect_response=False)
+        self.admin.refresh_from_db()
+        self.assertFalse(self.admin.is_internal)
+
+    def test_invalid_or_inactive_link_is_rejected(self):
+        response = self.client.get(self.invite_url("UNKNOWN-CODE"))
+        self.assertRedirects(response, reverse("awards:home"), fetch_redirect_response=False)
+        self.assertNotIn("club_invite_code", self.client.session)
+
+        self.invite.is_active = False
+        self.invite.save(update_fields=["is_active"])
+        response = self.client.get(self.invite_url())
+        self.assertRedirects(response, reverse("awards:home"), fetch_redirect_response=False)
+        self.assertNotIn("club_invite_code", self.client.session)
+
+    def test_link_promotes_new_account_created_through_demo_login(self):
+        response = self.client.get(self.invite_url())
+        self.assertEqual(response.status_code, 302)
+        response = self.client.post(
+            reverse("accounts:demo_login"),
+            {"email": "nouveau@example.com", "display_name": "Nouveau Membre"},
+        )
+        self.assertRedirects(response, reverse("awards:ballot"), fetch_redirect_response=False)
+        user = User.objects.get(email="nouveau@example.com")
+        self.assertTrue(user.is_internal)
+        self.assertEqual(user.role, User.Role.VOTER)
+
+    def test_club_invite_messages_do_not_mention_weighting(self):
+        self.client.force_login(self.external)
+        response = self.client.get(self.invite_url(), follow=True)
+        html = response.content.decode()
+        for forbidden in ["60 %", "40 %", "65 %", "35 %", "pèse", "pèsera", "poids"]:
+            self.assertNotIn(forbidden, html)
+
+
+@override_settings(
+    PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
+    GOOGLE_ENABLED=False,
+    DEMO_AUTH=True,
+)
+class VoterAuthTests(TestCase):
+    def setUp(self):
+        self.voter = User.objects.create_user(
+            email="awa.diop@demo.otaku.esgis",
+            display_name="Awa Diop",
+            is_internal=False,
+        )
+        self.admin = User.objects.create_user(
+            email="admin@example.com",
+            password="MotDePasse2026!",
+            display_name="Admin",
+            role=User.Role.ADMIN,
+        )
+
+    def test_login_page_links_to_demo_chooser_when_google_is_absent(self):
+        response = self.client.get(reverse("accounts:voter_login") + "?next=/categories/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("accounts:demo_login"))
+        self.assertEqual(response.context["next"], "/categories/")
+
+    @override_settings(GOOGLE_ENABLED=True, DEMO_AUTH=False)
+    def test_login_page_links_to_google_when_configured(self):
+        response = self.client.get(reverse("accounts:voter_login"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("/accounts/google/login/", response.context["start_href"])
+
+    @override_settings(GOOGLE_ENABLED=False, DEMO_AUTH=False)
+    def test_login_page_warns_when_no_sign_in_method_is_configured(self):
+        response = self.client.get(reverse("accounts:voter_login"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["start_href"], "")
+        self.assertContains(response, "Connexion indisponible")
+        self.assertNotContains(response, reverse("accounts:demo_login"))
+
+    def test_authenticated_voter_visiting_login_goes_to_next(self):
+        self.client.force_login(self.voter)
+        response = self.client.get(reverse("accounts:voter_login") + "?next=/categories/")
+        self.assertRedirects(response, "/categories/", fetch_redirect_response=False)
+
+    def test_authenticated_admin_visiting_voter_login_goes_to_dashboard(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("accounts:voter_login"))
+        self.assertRedirects(response, reverse("dashboard:overview"), fetch_redirect_response=False)
+
+    def test_demo_login_requires_valid_email(self):
+        response = self.client.post(reverse("accounts:demo_login"), {"email": "pas-un-email"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "adresse e-mail valide")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_demo_login_refuses_admin_accounts(self):
+        response = self.client.post(
+            reverse("accounts:demo_login"),
+            {"email": self.admin.email, "next": reverse("awards:ballot")},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "compte organisateur")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_demo_login_refuses_blocked_voters(self):
+        self.voter.is_blocked = True
+        self.voter.save(update_fields=["is_blocked"])
+        response = self.client.post(reverse("accounts:demo_login"), {"email": self.voter.email})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "compte est bloqué")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_demo_login_creates_external_voter_by_default(self):
+        response = self.client.post(
+            reverse("accounts:demo_login"),
+            {
+                "email": "invite@example.com",
+                "display_name": "Invité Public",
+                "next": reverse("awards:ballot"),
+            },
+        )
+        self.assertRedirects(response, reverse("awards:ballot"), fetch_redirect_response=False)
+        user = User.objects.get(email="invite@example.com")
+        self.assertEqual(user.role, User.Role.VOTER)
+        self.assertFalse(user.is_internal)
+        self.assertEqual(user.display_name, "Invité Public")
+
+    def test_demo_login_blocks_open_redirects(self):
+        response = self.client.post(
+            reverse("accounts:demo_login"),
+            {"email": self.voter.email, "next": "https://evil.example/phish"},
+        )
+        self.assertRedirects(response, reverse("awards:ballot"), fetch_redirect_response=False)
+
+    @override_settings(DEMO_AUTH=False)
+    def test_demo_chooser_disabled_when_demo_auth_off(self):
+        response = self.client.get(reverse("accounts:demo_login"))
+        self.assertEqual(response.status_code, 404)
+
+    @override_settings(GOOGLE_ENABLED=True, DEMO_AUTH=True)
+    def test_demo_chooser_disabled_when_google_enabled(self):
+        response = self.client.get(reverse("accounts:demo_login"))
+        self.assertEqual(response.status_code, 404)
+
+    def test_logout_requires_post(self):
+        self.client.force_login(self.voter)
+        response = self.client.get(reverse("accounts:logout"))
+        self.assertEqual(response.status_code, 405)
+        self.assertIn("_auth_user_id", self.client.session)
+        response = self.client.post(reverse("accounts:logout"))
+        self.assertRedirects(response, reverse("awards:home"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_blocked_voter_is_logged_out_by_middleware(self):
+        self.client.force_login(self.voter)
+        self.voter.is_blocked = True
+        self.voter.save(update_fields=["is_blocked"])
+        response = self.client.get(reverse("awards:home"), follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertContains(response, "compte a été bloqué")
+
+    def test_generate_invite_code_is_random(self):
+        first = ClubInvite.objects.create()
+        second = ClubInvite.objects.create()
+        self.assertNotEqual(first.code, second.code)
+        self.assertGreaterEqual(len(first.code), 20)

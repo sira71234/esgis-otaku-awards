@@ -1,0 +1,139 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Administrateurs — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Crée des comptes administrateurs pour l'édition. Les admins gèrent les catégories, les nominés, la bibliothèque et consultent la participation ; les actions sensibles restent réservées au super admin.
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:accounts' %}?tab=admins">{% icon "users" %} Voir dans les comptes</a>
+  </div>
+</div>
+
+<div class="dash-grid dash-grid--sidebar">
+  <section class="dash-card">
+    <div class="dash-card__head">
+      <div>
+        <div class="dash-card__title">{% icon "shield" %} Créer un compte admin</div>
+        <div class="dash-card__sub">Connexion sur la page « Espace organisateurs »</div>
+      </div>
+    </div>
+    <div class="dash-card__body">
+      <form method="post" action="" class="form-stack" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="notice notice--danger">
+            {% icon "alert" %}
+            <div>{{ form.non_field_errors|join:" " }}</div>
+          </div>
+        {% endif %}
+
+        <div class="field-row">
+          <div class="field {% if form.display_name.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.display_name.id_for_label }}">{{ form.display_name.label }}</label>
+            {{ form.display_name }}
+            {% for error in form.display_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+          <div class="field {% if form.email.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+            {{ form.email }}
+            {% for error in form.email.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field {% if form.password1.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+            <div class="password-field">
+              {{ form.password1 }}
+              <button class="password-toggle" type="button" data-toggle-password aria-label="Afficher le mot de passe" aria-pressed="false">{% icon "eye" %}</button>
+            </div>
+            <span class="field-help">{{ form.password1.help_text }}</span>
+            {% for error in form.password1.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+          <div class="field {% if form.password2.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
+            <div class="password-field">
+              {{ form.password2 }}
+              <button class="password-toggle" type="button" data-toggle-password aria-label="Afficher le mot de passe" aria-pressed="false">{% icon "eye" %}</button>
+            </div>
+            {% for error in form.password2.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+        </div>
+
+        <div class="form-hint-box">
+          {% icon "info" %}
+          <div>
+            Le mot de passe doit compter au moins 8 caractères et ne pas être uniquement numérique. L'admin pourra se connecter avec son e-mail et ce mot de passe sur <strong>/coulisses/connexion/</strong>.
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn--wine" type="submit">{% icon "plus" %} Créer l'administrateur</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <div class="dash-stack">
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "shield" %} Super administrateurs</div>
+          <div class="dash-card__sub">Accès complet, y compris horaires, publication et scores en direct</div>
+        </div>
+        <span class="pill pill--wine">{{ super_admins|length }}</span>
+      </div>
+      <div class="dash-card__body">
+        <div class="admin-list" style="grid-template-columns:1fr">
+          {% for admin in super_admins %}
+            <div class="admin-person">
+              <span class="avatar avatar--tone-{{ admin.id|avatar_tone }}">{{ admin.initials }}</span>
+              <span class="admin-person__body">
+                <span class="admin-person__name">{{ admin.display_name }}</span>
+                <span class="admin-person__mail">{{ admin.email }}</span>
+              </span>
+              <span class="pill pill--wine">Super admin</span>
+            </div>
+          {% empty %}
+            <p class="muted tiny">Aucun super admin.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "users" %} Administrateurs</div>
+          <div class="dash-card__sub">Gestion du contenu, de la participation et des comptes en lecture</div>
+        </div>
+        <span class="pill pill--light">{{ admins|length }}</span>
+      </div>
+      <div class="dash-card__body">
+        <div class="admin-list" style="grid-template-columns:1fr">
+          {% for admin in admins %}
+            <div class="admin-person">
+              <span class="avatar avatar--tone-{{ admin.id|avatar_tone }}">{{ admin.initials }}</span>
+              <span class="admin-person__body">
+                <span class="admin-person__name">{{ admin.display_name }}</span>
+                <span class="admin-person__mail">{{ admin.email }}</span>
+              </span>
+              <span class="pill pill--light">Admin</span>
+            </div>
+          {% empty %}
+            <p class="muted tiny">Aucun admin créé pour le moment. Utilise le formulaire pour ajouter un organisateur.</p>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="dash-card__foot">
+        <span>Les admins ne voient les scores qu'après la clôture du vote.</span>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

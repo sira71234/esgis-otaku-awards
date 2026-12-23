@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="Visuel à venir">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5D1519"/>
+      <stop offset="1" stop-color="#2A0A0C"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="50%" cy="42%" r="45%">
+      <stop offset="0" stop-color="#E8471D"/>
+      <stop offset="1" stop-color="#B72E0C"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#bg)"/>
+  <circle cx="300" cy="340" r="190" fill="none" stroke="#F6EFE2" stroke-opacity=".18" stroke-width="2"/>
+  <circle cx="300" cy="340" r="150" fill="none" stroke="#F6EFE2" stroke-opacity=".22" stroke-width="2"/>
+  <circle cx="300" cy="340" r="112" fill="url(#sun)" opacity=".9"/>
+  <text x="300" y="380" text-anchor="middle" font-family="Georgia, serif" font-size="86" fill="#F6EFE2" font-style="italic">宴</text>
+  <text x="300" y="690" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" letter-spacing="8" fill="#F6EFE2" fill-opacity=".8" font-weight="700">OTAKU AWARDS</text>
+  <text x="300" y="724" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" letter-spacing="5" fill="#F6EFE2" fill-opacity=".55">VISUEL À VENIR</text>
+</svg>

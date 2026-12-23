@@ -1,0 +1,12 @@
+# Exemple Caddy : certificat HTTPS automatique (Let's Encrypt) + reverse proxy.
+# Remplace les domaines par les tiens, puis : sudo systemctl reload caddy
+# L'application écoute sur 127.0.0.1:8000 (docker compose ou gunicorn).
+
+otakuawards.esgis.example, www.otakuawards.esgis.example {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8000
+
+    header {
+        -Server
+    }
+}

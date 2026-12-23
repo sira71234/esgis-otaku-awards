@@ -1,0 +1,244 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}{{ category.name }} — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Modifie les réglages de la catégorie et gère ses nominés ({{ nominee_count }}/{{ max_nominees }}).
+    {% if category.is_active and not is_ready %}Elle doit compter entre {{ min_nominees }} et {{ max_nominees }} nominés pour être votable.{% endif %}
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:categories' %}">{% icon "arrow-left" %} Toutes les catégories</a>
+    {% if category.is_active and is_ready %}
+      <a class="btn btn--cream btn--sm" href="{{ category.get_absolute_url }}" target="_blank" rel="noopener" style="background:var(--cream); color:var(--wine)">{% icon "external" %} Voir sur le site</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="dash-grid dash-grid--sidebar-left">
+  <div class="dash-stack">
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "settings" %} Réglages de la catégorie</div>
+          <div class="dash-card__sub">Nom, famille, description, kanji et activation</div>
+        </div>
+        {% if category.is_active %}
+          <span class="pill pill--ok">Active</span>
+        {% else %}
+          <span class="pill pill--dark">Inactive</span>
+        {% endif %}
+      </div>
+      <div class="dash-card__body">
+        <form method="post" action="" class="form-stack" novalidate>
+          {% csrf_token %}
+
+          {% if form.non_field_errors %}
+            <div class="notice notice--danger">
+              {% icon "alert" %}
+              <div>{{ form.non_field_errors|join:" " }}</div>
+            </div>
+          {% endif %}
+
+          <div class="field {% if form.name.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+            {{ form.name }}
+            {% for error in form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+
+          <div class="field {% if form.group.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.group.id_for_label }}">{{ form.group.label }}</label>
+            {{ form.group }}
+            {% if form.group.help_text %}<span class="field-help">{{ form.group.help_text }}</span>{% endif %}
+            {% for error in form.group.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+
+          <div class="field {% if form.description.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.description.id_for_label }}">{{ form.description.label }} <span class="field-optional">facultatif</span></label>
+            {{ form.description }}
+            {% if form.description.help_text %}<span class="field-help">{{ form.description.help_text }}</span>{% endif %}
+            {% for error in form.description.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+
+          <div class="field {% if form.kanji.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.kanji.id_for_label }}">{{ form.kanji.label }} <span class="field-optional">facultatif</span></label>
+            {{ form.kanji }}
+            {% if form.kanji.help_text %}<span class="field-help">{{ form.kanji.help_text }}</span>{% endif %}
+            {% for error in form.kanji.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+
+          <div class="field {% if form.is_active.errors %}has-error{% endif %}">
+            <label class="checkbox-row" for="{{ form.is_active.id_for_label }}">
+              {{ form.is_active }}
+              <span>
+                <span>{{ form.is_active.label|capfirst }} — visible au vote</span>
+                <span class="field-help">{{ form.is_active.help_text }}</span>
+              </span>
+            </label>
+            {% for error in form.is_active.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn--wine" type="submit">{% icon "check" %} Enregistrer les réglages</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "alert" %} Supprimer la catégorie</div>
+          <div class="dash-card__sub">Action irréversible</div>
+        </div>
+      </div>
+      <div class="dash-card__body">
+        {% if has_votes %}
+          <div class="notice notice--warn">
+            {% icon "lock" %}
+            <div>
+              <strong>Suppression impossible.</strong>
+              Des votes ont déjà été exprimés dans cette catégorie. Pour la retirer du vote, désactive-la : les votes existants sont conservés.
+            </div>
+          </div>
+        {% else %}
+          <p class="tiny muted" style="margin-bottom:.75rem">
+            La catégorie et ses {{ nominee_count }} nominé{{ nominee_count|pluralize }} seront définitivement supprimés. Cette action est réservée aux catégories sans aucun vote.
+          </p>
+          <form method="post" action="{% url 'dashboard:category_delete' category.pk %}" data-confirm="Supprimer définitivement la catégorie « {{ category.name }} » et tous ses nominés ?">
+            {% csrf_token %}
+            <button class="btn btn--danger btn--sm" type="submit">{% icon "trash" %} Supprimer cette catégorie</button>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+
+    <div class="edit-sticky-note">
+      {% icon "info" %}
+      <div>
+        <strong>Règle de disponibilité.</strong> Une catégorie active doit compter entre {{ min_nominees }} et {{ max_nominees }} nominés pour être votable. En dessous de {{ min_nominees }}, elle reste invisible au public et les votes y sont refusés.
+      </div>
+    </div>
+  </div>
+
+  <div class="dash-stack">
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "sparkles" %} Nominés ({{ nominee_count }}/{{ max_nominees }})</div>
+          <div class="dash-card__sub">Chaque nominé a un nom et une image (ou l'affiche de son anime)</div>
+        </div>
+        {% if is_ready %}
+          <span class="pill pill--ok">{% icon "check-circle" %} Prête pour le vote</span>
+        {% else %}
+          <span class="pill pill--warn">{% icon "alert" %} {{ category.readiness_label }}</span>
+        {% endif %}
+      </div>
+
+      {% if nominees %}
+        <div class="nominee-admin-list">
+          {% for nominee in nominees %}
+            <div class="nominee-row">
+              <span class="nominee-row__thumb"><img src="{{ nominee.image_url }}" alt="" loading="lazy"></span>
+              <span class="nominee-row__body">
+                <span class="nominee-row__name">{{ forloop.counter|stringformat:"02d" }} · {{ nominee.name }}</span>
+                <span class="nominee-row__sub">
+                  {% if nominee.anime %}{{ nominee.anime.title }}{% if nominee.subtitle %} · {% endif %}{% endif %}{{ nominee.subtitle }}
+                </span>
+              </span>
+              <span class="nominee-row__actions">
+                <span class="order-btns">
+                  <form method="post" action="{% url 'dashboard:nominee_move' nominee.pk 'up' %}">
+                    {% csrf_token %}
+                    <button class="icon-action" type="submit" aria-label="Monter {{ nominee.name }}" title="Monter" {% if forloop.first %}disabled{% endif %}>{% icon "chevron-up" %}</button>
+                  </form>
+                  <form method="post" action="{% url 'dashboard:nominee_move' nominee.pk 'down' %}">
+                    {% csrf_token %}
+                    <button class="icon-action" type="submit" aria-label="Descendre {{ nominee.name }}" title="Descendre" {% if forloop.last %}disabled{% endif %}>{% icon "chevron-down" %}</button>
+                  </form>
+                </span>
+                <a class="icon-action" href="{% url 'dashboard:nominee_edit' nominee.pk %}" aria-label="Modifier {{ nominee.name }}" title="Modifier">{% icon "edit" %}</a>
+                <form method="post" action="{% url 'dashboard:nominee_delete' nominee.pk %}" data-confirm="Retirer « {{ nominee.name }} » de la catégorie ?">
+                  {% csrf_token %}
+                  <button class="icon-action icon-action--danger" type="submit" aria-label="Supprimer {{ nominee.name }}" title="Supprimer">{% icon "trash" %}</button>
+                </form>
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="table-empty">
+          <p>Aucun nominé pour l'instant. Ajoute-en entre {{ min_nominees }} et {{ max_nominees }} ci-dessous.</p>
+        </div>
+      {% endif %}
+
+      {% if can_add_more %}
+        <div class="nominee-add">
+          <div class="nominee-add__title">{% icon "plus" %} Ajouter un nominé</div>
+          <form method="post" action="{% url 'dashboard:nominee_create' category.pk %}" enctype="multipart/form-data" class="form-stack" data-file-form novalidate>
+            {% csrf_token %}
+
+            {% if nominee_form.non_field_errors %}
+              <div class="notice notice--danger">
+                {% icon "alert" %}
+                <div>{{ nominee_form.non_field_errors|join:" " }}</div>
+              </div>
+            {% endif %}
+
+            <div class="form-grid">
+              <div class="field">
+                <label class="field-label" for="{{ nominee_form.anime.id_for_label }}">{{ nominee_form.anime.label }} <span class="field-optional">facultatif</span></label>
+                {{ nominee_form.anime }}
+                <span class="field-help">{{ nominee_form.anime.help_text }}</span>
+                <div class="upload-preview" data-anime-preview-wrap hidden style="margin-top:.35rem">
+                  <img src="" alt="" data-anime-preview>
+                  <div class="upload-preview__label" data-anime-preview-label></div>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label class="field-label" for="{{ nominee_form.name.id_for_label }}">{{ nominee_form.name.label }}</label>
+                  {{ nominee_form.name }}
+                </div>
+                <div class="field">
+                  <label class="field-label" for="{{ nominee_form.subtitle.id_for_label }}">{{ nominee_form.subtitle.label }} <span class="field-optional">facultatif</span></label>
+                  {{ nominee_form.subtitle }}
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="{{ nominee_form.image.id_for_label }}">{{ nominee_form.image.label }} <span class="field-optional">facultatif</span></label>
+                {{ nominee_form.image }}
+                <span class="field-help">{{ nominee_form.image.help_text }}</span>
+                <div class="upload-preview" data-file-preview-wrap hidden style="margin-top:.35rem">
+                  <img src="" alt="" data-file-preview>
+                  <div class="upload-preview__label">Aperçu de la nouvelle image</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions" style="margin-top:.25rem; padding-top:.75rem">
+              <button class="btn btn--primary btn--sm" type="submit">{% icon "plus" %} Ajouter à la catégorie</button>
+            </div>
+          </form>
+        </div>
+      {% else %}
+        <div class="nominee-add">
+          <div class="notice notice--warn">
+            {% icon "alert" %}
+            <div><strong>Maximum atteint.</strong> Cette catégorie compte déjà {{ max_nominees }} nominés, le maximum autorisé. Supprime ou remplace un nominé pour en ajouter un autre.</div>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="dash-card__foot">
+        <span>{{ animes_count }} anime{{ animes_count|pluralize }} dans la bibliothèque — les affiches peuvent servir d'image.</span>
+        <a class="link-arrow" href="{% url 'dashboard:animes' %}">Bibliothèque d'animes {% icon "arrow-right" %}</a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

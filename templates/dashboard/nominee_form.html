@@ -1,0 +1,105 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Modifier {{ nominee.name }} — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Modifie la fiche de « {{ nominee.name }} » dans la catégorie {{ category.name }}. Si tu laisses l'image vide, l'affiche de l'anime lié (ou l'image actuelle) est conservée.
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:category_edit' category.pk %}">{% icon "arrow-left" %} Retour à {{ category.name }}</a>
+  </div>
+</div>
+
+<div class="dash-grid dash-grid--sidebar">
+  <section class="dash-card">
+    <div class="dash-card__head">
+      <div>
+        <div class="dash-card__title">{% icon "edit" %} Fiche du nominé</div>
+        <div class="dash-card__sub">{{ category.name }} · position {{ nominee.order }}</div>
+      </div>
+      <span class="pill pill--wine">{{ category.group_label }}</span>
+    </div>
+    <div class="dash-card__body">
+      <form method="post" action="" enctype="multipart/form-data" class="form-stack" data-file-form novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="notice notice--danger">
+            {% icon "alert" %}
+            <div>{{ form.non_field_errors|join:" " }}</div>
+          </div>
+        {% endif %}
+
+        <div class="field {% if form.anime.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.anime.id_for_label }}">{{ form.anime.label }} <span class="field-optional">facultatif</span></label>
+          {{ form.anime }}
+          <span class="field-help">{{ form.anime.help_text }}</span>
+          {% for error in form.anime.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          <div class="upload-preview" data-anime-preview-wrap hidden style="margin-top:.35rem">
+            <img src="" alt="" data-anime-preview>
+            <div class="upload-preview__label" data-anime-preview-label></div>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field {% if form.name.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+            {{ form.name }}
+            {% for error in form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+          <div class="field {% if form.subtitle.errors %}has-error{% endif %}">
+            <label class="field-label" for="{{ form.subtitle.id_for_label }}">{{ form.subtitle.label }} <span class="field-optional">facultatif</span></label>
+            {{ form.subtitle }}
+            {% for error in form.subtitle.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+        </div>
+
+        <div class="field {% if form.image.errors %}has-error{% endif %}">
+          <label class="field-label" for="{{ form.image.id_for_label }}">{{ form.image.label }} <span class="field-optional">facultatif</span></label>
+          <div class="upload-preview">
+            <img src="{{ nominee.image_url }}" alt="" data-file-preview>
+            <div class="upload-preview__label">
+              Image actuelle (ou affiche de l'anime lié / visuel par défaut). Choisis un fichier ci-dessous pour la remplacer.
+            </div>
+          </div>
+          {{ form.image }}
+          <span class="field-help">{{ form.image.help_text }}</span>
+          {% for error in form.image.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn--wine" type="submit">{% icon "check" %} Enregistrer le nominé</button>
+          <a class="btn btn--outline" href="{% url 'dashboard:category_edit' category.pk %}">Annuler</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <aside class="dash-stack">
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div class="dash-card__title">{% icon "info" %} Aperçu</div>
+      </div>
+      <div class="dash-card__body">
+        <div class="upload-preview">
+          <img src="{{ nominee.image_url }}" alt="{{ nominee.name }}" data-file-preview style="width:80px; height:100px">
+          <div class="upload-preview__label">
+            <strong style="display:block; color:var(--ink); font-size:.85rem">{{ nominee.name }}</strong>
+            {% if nominee.subtitle %}{{ nominee.subtitle }}<br>{% endif %}
+            {% if nominee.anime %}Anime lié : {{ nominee.anime.title }}{% else %}Aucun anime lié{% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="edit-sticky-note">
+      {% icon "alert" %}
+      <div>
+        Si des votes existent déjà pour ce nominé, tu peux modifier son nom, son image ou son sous-titre, mais pas le supprimer. Les votes restent attachés à sa fiche.
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

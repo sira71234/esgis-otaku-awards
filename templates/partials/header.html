@@ -1,0 +1,109 @@
+{% load static ui %}
+<header class="site-header" data-header>
+  <div class="container site-header__inner">
+    <a class="brand" href="{% url 'awards:home' %}" aria-label="{{ edition.title }} — Accueil">
+      <img class="brand__mark" src="{% static 'img/logo-emblem.png' %}" alt="" width="46" height="46">
+      <span class="brand__text">
+        <span class="brand__title">Anime Awards</span>
+        <span class="brand__sub">{{ edition.club_name }} · {{ edition.year }}</span>
+      </span>
+    </a>
+
+    <nav class="site-nav" aria-label="Navigation principale">
+      <a class="site-nav__link {% if request.resolver_match.url_name == 'home' %}is-active{% endif %}" href="{% url 'awards:home' %}">Accueil</a>
+      <a class="site-nav__link {% if request.resolver_match.url_name == 'categories' or request.resolver_match.url_name == 'category' %}is-active{% endif %}" href="{% url 'awards:categories' %}">Catégories</a>
+      <a class="site-nav__link {% if request.resolver_match.url_name == 'ballot' %}is-active{% endif %}" href="{% url 'awards:ballot' %}">Mon bulletin</a>
+      <a class="site-nav__link {% if request.resolver_match.url_name == 'results' %}is-active{% endif %}" href="{% url 'awards:results' %}">Résultats</a>
+      <a class="site-nav__link {% if request.resolver_match.url_name == 'rules' %}is-active{% endif %}" href="{% url 'awards:rules' %}">Règlement</a>
+    </nav>
+
+    <div class="site-actions">
+      <span class="status-pill" data-state="{{ vote_state }}">
+        <span class="status-pill__dot"></span>
+        {% if results_public %}Palmarès publié{% else %}{{ vote_state_label }}{% endif %}
+      </span>
+
+      {% if user.is_authenticated and user.is_admin_role %}
+        <a class="header-link" href="{% url 'dashboard:overview' %}">Coulisses</a>
+        <a class="user-chip" href="{% url 'dashboard:overview' %}" title="Espace organisateurs">
+          <span class="avatar avatar--tone-1">{{ user.initials }}</span>
+          <span class="user-chip__meta">
+            <span class="user-chip__name">{{ user.short_name }}</span>
+            <span class="user-chip__tag">{{ user.profile_label }}</span>
+          </span>
+        </a>
+        <form method="post" action="{% url 'accounts:logout' %}">
+          {% csrf_token %}
+          <button class="icon-btn" type="submit" aria-label="Se déconnecter" title="Se déconnecter">{% icon "logout" %}</button>
+        </form>
+      {% elif user.is_authenticated and user.is_voter %}
+        <a class="user-chip" href="{% url 'awards:ballot' %}" title="Mon bulletin">
+          <span class="avatar avatar--tone-{{ user.id|avatar_tone }}">
+            {% if user.avatar_url %}<img src="{{ user.avatar_url }}" alt="">{% else %}{{ user.initials }}{% endif %}
+          </span>
+          <span class="user-chip__meta">
+            <span class="user-chip__name">{{ user.short_name }}</span>
+            <span class="user-chip__tag {% if not user.is_internal %}user-chip__tag--external{% endif %}">{% if user.is_internal %}Interne{% else %}Externe{% endif %}</span>
+          </span>
+        </a>
+        <form method="post" action="{% url 'accounts:logout' %}">
+          {% csrf_token %}
+          <button class="icon-btn" type="submit" aria-label="Se déconnecter" title="Se déconnecter">{% icon "logout" %}</button>
+        </form>
+      {% else %}
+        <a class="header-link" href="{{ login_href }}">Se connecter</a>
+        <a class="btn btn--primary btn--sm" href="{% url 'accounts:voter_login' %}?next={% url 'awards:ballot' %}">
+          {% icon "vote" %}
+          <span>Voter</span>
+        </a>
+      {% endif %}
+
+      <button class="nav-toggle" type="button" data-menu-toggle aria-controls="mobileMenu" aria-expanded="false" aria-label="Ouvrir le menu">
+        {% icon "menu" %}
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-drawer" id="mobileMenu" data-mobile-menu aria-hidden="true">
+  <a class="mobile-drawer__link {% if request.resolver_match.url_name == 'home' %}is-active{% endif %}" href="{% url 'awards:home' %}">Accueil {% icon "arrow-up-right" %}</a>
+  <a class="mobile-drawer__link {% if request.resolver_match.url_name == 'categories' or request.resolver_match.url_name == 'category' %}is-active{% endif %}" href="{% url 'awards:categories' %}">Catégories {% icon "arrow-up-right" %}</a>
+  <a class="mobile-drawer__link {% if request.resolver_match.url_name == 'ballot' %}is-active{% endif %}" href="{% url 'awards:ballot' %}">Mon bulletin {% icon "arrow-up-right" %}</a>
+  <a class="mobile-drawer__link {% if request.resolver_match.url_name == 'results' %}is-active{% endif %}" href="{% url 'awards:results' %}">Résultats {% icon "arrow-up-right" %}</a>
+  <a class="mobile-drawer__link {% if request.resolver_match.url_name == 'rules' %}is-active{% endif %}" href="{% url 'awards:rules' %}">Règlement {% icon "arrow-up-right" %}</a>
+
+  <div class="mobile-drawer__foot">
+    <div class="mobile-drawer__user">
+      {% if user.is_authenticated and user.is_admin_role %}
+        <span class="avatar avatar--tone-1">{{ user.initials }}</span>
+        <div>
+          <strong>{{ user.display_name }}</strong>
+          <div class="tiny muted">{{ user.profile_label }}</div>
+        </div>
+        <a class="btn btn--wine btn--sm" href="{% url 'dashboard:overview' %}" style="margin-left:auto">Coulisses</a>
+      {% elif user.is_authenticated and user.is_voter %}
+        <span class="avatar avatar--tone-{{ user.id|avatar_tone }}">
+          {% if user.avatar_url %}<img src="{{ user.avatar_url }}" alt="">{% else %}{{ user.initials }}{% endif %}
+        </span>
+        <div>
+          <strong>{{ user.display_name }}</strong>
+          <div class="tiny muted">{% if user.is_internal %}Votant·e interne{% else %}Votant·e externe{% endif %}</div>
+        </div>
+        <form method="post" action="{% url 'accounts:logout' %}" style="margin-left:auto">
+          {% csrf_token %}
+          <button class="icon-btn" type="submit" aria-label="Se déconnecter">{% icon "logout" %}</button>
+        </form>
+      {% else %}
+        <span class="avatar avatar--tone-2">?</span>
+        <div>
+          <strong>Pas encore connecté·e</strong>
+          <div class="tiny muted">Connecte-toi pour voter</div>
+        </div>
+      {% endif %}
+    </div>
+    {% if not user.is_authenticated %}
+      <a class="btn btn--primary btn--block" href="{% url 'accounts:voter_login' %}?next={% url 'awards:ballot' %}">{% icon "vote" %} Voter maintenant</a>
+      <a class="btn btn--outline btn--block" href="{{ login_href }}">Se connecter</a>
+    {% endif %}
+  </div>
+</div>

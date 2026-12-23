@@ -1,0 +1,272 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Horaires & publication — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Programme l'ouverture et la clôture automatiques du vote, publie le palmarès quand il est prêt et partage le lien secret du club aux membres internes.
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:scores' %}">{% icon "trophy" %} Voir les scores</a>
+  </div>
+</div>
+
+<div class="kpi-grid kpi-grid--4" style="margin-bottom:1rem">
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon">{% icon "sparkles" %}</span>
+      <span class="pill pill--ok">{{ active_count }} active{{ active_count|pluralize }}</span>
+    </div>
+    <span class="kpi__label">Catégories</span>
+    <span class="kpi__value">{{ categories_count }}</span>
+    <span class="kpi__hint">{{ active_count }} active{{ active_count|pluralize }} sur {{ categories_count }}</span>
+  </div>
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--vermilion">{% icon "users" %}</span>
+      <span class="pill pill--wine">Comptes</span>
+    </div>
+    <span class="kpi__label">Votants inscrits</span>
+    <span class="kpi__value">{{ voters_count }}</span>
+    <span class="kpi__hint">Internes et externes confondus</span>
+  </div>
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--gold">{% icon "calendar" %}</span>
+      <span class="pill {% if state == 'open' %}pill--ok{% elif state == 'upcoming' %}pill--warn{% else %}pill--dark{% endif %}">{{ state_label }}</span>
+    </div>
+    <span class="kpi__label">État du vote</span>
+    <span class="kpi__value" style="font-size:1.45rem">{{ state_label }}</span>
+    <span class="kpi__hint">Bascule automatique aux horaires prévus</span>
+  </div>
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--ok">{% icon "trophy" %}</span>
+      <span class="pill {% if published %}pill--ok{% else %}pill--light{% endif %}">{% if published %}Publié{% else %}Scellé{% endif %}</span>
+    </div>
+    <span class="kpi__label">Palmarès</span>
+    <span class="kpi__value" style="font-size:1.45rem">{% if published %}Public{% else %}Privé{% endif %}</span>
+    <span class="kpi__hint">{% if published %}Visible sur le site public{% else %}Masqué jusqu'à publication{% endif %}</span>
+  </div>
+</div>
+
+{% if not_ready %}
+  <div class="notice notice--warn" style="margin-bottom:1rem; flex-wrap:wrap; align-items:center">
+    {% icon "alert" %}
+    <div style="flex:1; min-width:220px">
+      <strong>{{ not_ready|length }} catégorie{{ not_ready|length|pluralize }} active{{ not_ready|length|pluralize }} à compléter avant de programmer le vote.</strong>
+      {% for c in not_ready %}{{ c.name }} ({{ c.nominee_total }}/4–15){% if not forloop.last %} · {% endif %}{% endfor %}
+    </div>
+    <a class="btn btn--wine btn--sm" href="{% url 'dashboard:categories' %}">Corriger</a>
+  </div>
+{% endif %}
+
+<div class="dash-grid dash-grid--sidebar">
+  <div class="dash-stack">
+    <section class="state-card">
+      <span class="state-card__eyebrow">Fenêtre de vote</span>
+      <h2 class="state-card__title">
+        {% if state == 'open' %}Le vote est ouvert
+        {% elif state == 'upcoming' %}Le vote approche
+        {% else %}Le vote est clôturé{% endif %}
+      </h2>
+      <p class="state-card__text">
+        {% if state == 'open' %}
+          Ouvert le {{ edition.opens_at|date:"j F Y à H:i" }} ({{ edition.opens_at|date:"e" }}) · clôture automatique le {{ edition.closes_at|date:"j F Y à H:i" }}.
+        {% elif state == 'upcoming' %}
+          Le vote s'ouvrira automatiquement le {{ edition.opens_at|date:"j F Y à H:i" }} et se clôturera le {{ edition.closes_at|date:"j F Y à H:i" }}.
+        {% else %}
+          Clôturé le {{ edition.closes_at|date:"j F Y à H:i" }}. {% if published %}Palmarès publié le {{ edition.results_published_at|date:"j F Y à H:i" }}.{% else %}Le palmarès n'est pas encore publié.{% endif %}
+        {% endif %}
+        Heure de référence : {{ now|date:"j F Y · H:i" }}.
+      </p>
+      {% if countdown_target_iso %}
+        <div class="state-countdown" data-countdown data-target="{{ countdown_target_iso }}" data-kind="{{ countdown_kind }}">
+          <div class="state-countdown__box"><span class="state-countdown__num" data-unit="days">--</span><span class="state-countdown__unit">Jours</span></div>
+          <div class="state-countdown__box"><span class="state-countdown__num" data-unit="hours">--</span><span class="state-countdown__unit">Heures</span></div>
+          <div class="state-countdown__box"><span class="state-countdown__num" data-unit="minutes">--</span><span class="state-countdown__unit">Min</span></div>
+          <div class="state-countdown__box"><span class="state-countdown__num" data-unit="seconds">--</span><span class="state-countdown__unit">Sec</span></div>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "calendar" %} Programmation du vote</div>
+          <div class="dash-card__sub">Les changements prennent effet immédiatement — ouverture et clôture automatiques</div>
+        </div>
+      </div>
+      <div class="dash-card__body">
+        <form method="post" action="" class="form-stack" novalidate>
+          {% csrf_token %}
+
+          {% if form.non_field_errors %}
+            <div class="notice notice--danger">
+              {% icon "alert" %}
+              <div>{{ form.non_field_errors|join:" " }}</div>
+            </div>
+          {% endif %}
+
+          <div class="field-row">
+            <div class="field {% if form.opens_at.errors %}has-error{% endif %}">
+              <label class="field-label" for="{{ form.opens_at.id_for_label }}">{{ form.opens_at.label }}</label>
+              {{ form.opens_at }}
+              <span class="field-help">{{ form.opens_at.help_text }}</span>
+              {% for error in form.opens_at.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="field {% if form.closes_at.errors %}has-error{% endif %}">
+              <label class="field-label" for="{{ form.closes_at.id_for_label }}">{{ form.closes_at.label }}</label>
+              {{ form.closes_at }}
+              <span class="field-help">{{ form.closes_at.help_text }}</span>
+              {% for error in form.closes_at.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+          </div>
+
+          <div class="form-hint-box">
+            {% icon "info" %}
+            <div>
+              Fuseau horaire : <strong>{{ edition.opens_at|date:"e" }}</strong>. Pour rouvrir un vote alors que le palmarès est déjà publié, dépublie-le d'abord. Les catégories actives incomplètes (moins de 4 ou plus de 15 nominés) doivent être complétées ou désactivées avant toute programmation d'un vote encore ouvert.
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn--wine" type="submit">{% icon "check" %} Enregistrer la programmation</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "link" %} Lien secret du club</div>
+          <div class="dash-card__sub">Partage-le aux membres du club : il active le profil interne</div>
+        </div>
+        {% if invite %}<span class="pill pill--ok">Actif</span>{% else %}<span class="pill pill--danger">Aucun lien actif</span>{% endif %}
+      </div>
+      <div class="dash-card__body">
+        {% if invite %}
+          <div class="link-box">
+            <span class="link-box__url" data-copy-source>{{ invite_url }}</span>
+            <button class="btn btn--wine btn--sm" type="button" data-copy="{{ invite_url }}">{% icon "copy" %} Copier</button>
+            <a class="btn btn--outline btn--sm" href="{{ invite_url }}" target="_blank" rel="noopener">{% icon "external" %} Tester</a>
+          </div>
+          <div class="form-hint-box" style="margin-top:.75rem">
+            {% icon "info" %}
+            <div>
+              Tout visiteur qui passe par ce lien avant de se connecter devient votant·e interne. Un compte externe existant qui visite le lien est mis à niveau en interne. Le lien créé le {{ invite.created_at|date:"j F Y à H:i" }} reste valable jusqu'à sa régénération.
+            </div>
+          </div>
+        {% else %}
+          <div class="notice notice--warn">
+            {% icon "alert" %}
+            <div>Aucun lien club actif. Génère un nouveau lien pour permettre aux membres de passer en profil interne.</div>
+          </div>
+        {% endif %}
+      </div>
+      <div class="dash-card__foot">
+        <span>Régénérer invalide immédiatement l'ancien lien.</span>
+        <form method="post" action="{% url 'dashboard:club_link_regenerate' %}" data-confirm="Régénérer le lien club ? L'ancien lien sera immédiatement invalide.">
+          {% csrf_token %}
+          <button class="btn btn--outline btn--sm" type="submit">{% icon "refresh" %} Régénérer le lien</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="dash-stack">
+    <section class="dash-card {% if published %}dash-card--accent{% endif %}">
+      <div class="dash-card__head">
+        <div>
+          <div class="dash-card__title">{% icon "trophy" %} Publication du palmarès</div>
+          <div class="dash-card__sub">Les résultats ne sont visibles au public qu'après publication</div>
+        </div>
+      </div>
+      <div class="dash-card__body">
+        <div class="publish-box">
+          {% if published %}
+            <div class="publish-box__status">
+              {% icon "check-circle" %}
+              <span>Palmarès publié{% if edition.results_published_at %} le {{ edition.results_published_at|date:"j F Y à H:i" }}{% endif %}.</span>
+            </div>
+            <p class="tiny muted">
+              Les visiteurs voient le classement complet sur la page Palmarès, et les badges vainqueur sur les catégories. Tu peux dépublier à tout moment pour masquer les résultats.
+            </p>
+            <div class="dash-actions">
+              <a class="btn btn--outline btn--sm" href="{% url 'awards:results' %}" target="_blank" rel="noopener">{% icon "external" %} Voir le palmarès public</a>
+              <form method="post" action="{% url 'dashboard:results_unpublish' %}" data-confirm="Dépublier le palmarès ? Il sera de nouveau masqué au public.">
+                {% csrf_token %}
+                <button class="btn btn--danger btn--sm" type="submit">{% icon "eye-off" %} Dépublier</button>
+              </form>
+            </div>
+          {% elif can_publish %}
+            <div class="publish-box__status">
+              {% icon "lock" %}
+              <span>Le vote est clôturé. Le palmarès est prêt à être publié.</span>
+            </div>
+            <p class="tiny muted">
+              Vérifie les scores dans l'onglet « Scores &amp; classements » avant de publier. La publication dévoile les vainqueurs de chaque catégorie au public.
+            </p>
+            <form method="post" action="{% url 'dashboard:results_publish' %}" data-confirm="Publier le palmarès maintenant ? Les résultats deviendront visibles par tous.">
+              {% csrf_token %}
+              <button class="btn btn--wine" type="submit">{% icon "trophy" %} Publier le palmarès</button>
+            </form>
+          {% else %}
+            <div class="publish-box__status">
+              {% icon "lock" %}
+              <span>Publication verrouillée jusqu'à la clôture du vote.</span>
+            </div>
+            <p class="tiny muted">
+              {% if state == 'upcoming' %}
+                Le vote n'a pas encore ouvert. La clôture est prévue le {{ edition.closes_at|date:"j F Y à H:i" }}.
+              {% else %}
+                Le vote est en cours jusqu'au {{ edition.closes_at|date:"j F Y à H:i" }}. Tu pourras publier le palmarès dès la clôture effective.
+              {% endif %}
+              Les scores restent confidentiels pour le public en attendant.
+            </p>
+          {% endif %}
+        </div>
+      </div>
+      <div class="dash-card__foot">
+        <span>Un palmarès publié ne peut pas être modifié sans être dépublishé.</span>
+        <a class="link-arrow" href="{% url 'dashboard:scores' %}">Vérifier les scores {% icon "arrow-right" %}</a>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="dash-card__head">
+        <div class="dash-card__title">{% icon "clock" %} Repères de l'édition</div>
+      </div>
+      <div class="dash-card__body">
+        <div class="timeline-list">
+          <div class="timeline-item">
+            <span class="timeline-item__dot timeline-item__dot--ok"></span>
+            <div><strong>Ouverture du vote</strong><br><span>{{ edition.opens_at|date:"l j F Y à H:i" }}</span></div>
+          </div>
+          <div class="timeline-item">
+            <span class="timeline-item__dot"></span>
+            <div><strong>Clôture automatique</strong><br><span>{{ edition.closes_at|date:"l j F Y à H:i" }}</span></div>
+          </div>
+          <div class="timeline-item">
+            <span class="timeline-item__dot {% if published %}timeline-item__dot--ok{% else %}timeline-item__dot--muted{% endif %}"></span>
+            <div>
+              <strong>Publication du palmarès</strong><br>
+              <span>{% if published %}Publié le {{ edition.results_published_at|date:"j F Y à H:i" }}{% else %}En attente de publication{% endif %}</span>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <span class="timeline-item__dot timeline-item__dot--warn"></span>
+            <div><strong>Barème des scores</strong><br><span>65 % membres internes · 35 % public externe</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="dash-card__foot">
+        <span>Dernière mise à jour : {{ edition.updated_at|date:"j F Y à H:i" }}{% if edition.updated_by %} par {{ edition.updated_by.display_name }}{% endif %}</span>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

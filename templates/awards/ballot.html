@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% load ui %}
+
+{% block title %}Mon bulletin — {{ edition.title }}{% endblock %}
+{% block body_class %}page-ballot{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <span class="page-hero__kanji kanji" aria-hidden="true">投票</span>
+  <div class="container">
+    <nav class="crumbs" aria-label="Fil d'Ariane">
+      <a href="{% url 'awards:home' %}">Accueil</a>
+      {% icon "chevron-right" %}
+      <span>Mon bulletin</span>
+    </nav>
+    <div class="page-hero__row ballot-hero">
+      <div>
+        <span class="eyebrow eyebrow--light">{{ greeting }}, {{ user.short_name }}</span>
+        <h1 class="page-hero__title">Mon <span class="serif">bulletin</span></h1>
+        <p class="page-hero__lead">
+          {% if all_voted %}
+            Tu as classé tes favoris dans les {{ total_categories }} catégories. Tu peux encore modifier chaque classement jusqu'à la clôture.
+          {% elif voted_count %}
+            Tu as déjà classé tes favoris dans {{ voted_count }} catégorie{{ voted_count|pluralize }} sur {{ total_categories }}. Continue quand tu veux !
+          {% else %}
+            Classe au moins 5 nominés (ou tous s'il y en a moins) dans les {{ total_categories }} catégories. Un classement par catégorie, modifiable à tout moment avant la clôture.
+          {% endif %}
+        </p>
+      </div>
+      <div class="ballot-card">
+        <div class="ballot-card__user">
+          <span class="avatar avatar--tone-{{ user.id|avatar_tone }}">
+            {% if user.avatar_url %}<img src="{{ user.avatar_url }}" alt="">{% else %}{{ user.initials }}{% endif %}
+          </span>
+          <div>
+            <div class="ballot-card__greet">{{ user.email }}</div>
+            <div class="ballot-card__name">{{ user.display_name }}</div>
+          </div>
+          <span class="pill {% if user.is_internal %}pill--gold{% else %}pill--light{% endif %}" style="margin-left:auto">
+            {% if user.is_internal %}Interne{% else %}Externe{% endif %}
+          </span>
+        </div>
+        <div class="ballot-progress">
+          <div class="ballot-progress__head">
+            <span>Progression du bulletin</span>
+            <strong>{{ voted_count }}/{{ total_categories }}</strong>
+          </div>
+          <div class="ballot-progress__bar"><div class="ballot-progress__fill" style="width: {{ progress_percent|bar_width }}%"></div></div>
+        </div>
+        <div class="ballot-card__actions">
+          {% if can_vote_now and next_url %}
+            <a class="btn btn--primary btn--sm" href="{{ next_url }}">{% icon "vote" %} {{ next_label }}</a>
+          {% elif all_voted %}
+            <a class="btn btn--primary btn--sm" href="{{ next_url }}">{% icon "edit" %} {{ next_label }}</a>
+          {% endif %}
+          {% if results_public %}
+            <a class="btn btn--ghost-light btn--sm" href="{% url 'awards:results' %}">{% icon "trophy" %} Palmarès</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container--narrow">
+    {% if just_completed %}
+      <div class="notice notice--success" style="margin-bottom:1.1rem; align-items:center; flex-wrap:wrap; border-width:1.5px" data-confetti-trigger>
+        {% icon "sparkles" %}
+        <div style="flex:1; min-width:200px">
+          <strong>Bravo, ton bulletin est complet !</strong> Tu peux encore changer d'avis jusqu'à la clôture du {{ edition.closes_at|date:"j F à H:i" }}.
+        </div>
+        <a class="btn btn--wine btn--sm" href="{% url 'awards:categories' %}">Revoir les catégories</a>
+      </div>
+    {% endif %}
+
+    {% if not can_vote_now %}
+      {% if is_vote_upcoming %}
+        <div class="notice notice--warn" style="margin-bottom:1.1rem; align-items:center; flex-wrap:wrap">
+          {% icon "clock" %}
+          <div style="flex:1; min-width:200px"><strong>Le vote ouvre le {{ edition.opens_at|date:"j F Y à H:i" }}.</strong> Tu peux déjà préparer tes choix en parcourant les catégories.</div>
+          <a class="btn btn--wine btn--sm" href="{% url 'awards:categories' %}">Voir les catégories</a>
+        </div>
+      {% else %}
+        <div class="notice notice--info" style="margin-bottom:1.1rem; align-items:center; flex-wrap:wrap">
+          {% icon "lock" %}
+          <div style="flex:1; min-width:200px">
+            <strong>Le vote est clôturé.</strong>
+            {% if results_public %}Le palmarès est disponible.{% else %}Ton bulletin est figé en attendant la publication du palmarès.{% endif %}
+          </div>
+          {% if results_public %}<a class="btn btn--wine btn--sm" href="{% url 'awards:results' %}">Voir le palmarès</a>{% endif %}
+        </div>
+      {% endif %}
+    {% endif %}
+
+    <ol class="ballot-list">
+      {% for category in categories %}
+        <li class="ballot-row" data-reveal>
+          <span class="ballot-row__num">{{ forloop.counter|stringformat:"02d" }}</span>
+          <span class="ballot-row__thumb" aria-hidden="true">
+            {% if category.user_vote %}
+              <img src="{{ category.user_vote.image_url }}" alt="">
+            {% else %}
+              <span class="kanji" style="font-size:.9rem">{{ category.kanji }}</span>
+            {% endif %}
+          </span>
+          <div class="ballot-row__body">
+            <span class="ballot-row__cat">{{ category.group_label }}</span>
+            <span class="ballot-row__name">{{ category.name }}</span>
+            <span class="ballot-row__choice">
+              {% if category.user_ranking %}
+                Ton classement :
+                {% for nominee in category.user_ranking|slice:":3" %}
+                  <strong>{{ forloop.counter }}. {{ nominee.name }}</strong>{% if not forloop.last %} · {% endif %}
+                {% endfor %}
+                {% if category.user_ranking|length > 3 %}<span class="ballot-row__more">+{{ category.user_ranking|length|add:"-3" }} autre{{ category.user_ranking|length|add:"-3"|pluralize }}</span>{% endif %}
+              {% else %}Pas encore classé{% endif %}
+            </span>
+          </div>
+          <div class="ballot-row__action">
+            <span class="ballot-row__state {% if category.voted %}ballot-row__state--done{% endif %}">
+              {% if category.voted %}{% icon "check" %}{% else %}{% icon "clock" %}{% endif %}
+            </span>
+            <a class="btn btn--sm {% if can_vote_now and not category.voted %}btn--primary{% else %}btn--outline{% endif %}" href="{{ category.get_absolute_url }}">
+              {% if can_vote_now and not category.voted %}Classer{% elif can_vote_now %}Modifier{% else %}Voir{% endif %}
+            </a>
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+
+    {% if not categories %}
+      <div class="empty-state">
+        <span class="empty-state__icon">{% icon "sparkles" %}</span>
+        <h3>Aucune catégorie pour le moment</h3>
+        <p>Les organisateurs sont en train de préparer les catégories et les nominés. Reviens très vite !</p>
+        <a class="btn btn--wine" href="{% url 'awards:home' %}">Retour à l'accueil</a>
+      </div>
+    {% endif %}
+
+    <div class="notice notice--wine" style="margin-top:1.5rem">
+      {% icon "shield" %}
+      <div>
+        <strong>Ton bulletin reste secret.</strong>
+        Personne — pas même les autres votants — ne voit ton classement. Les organisateurs ne consultent que des statistiques agrégées, et les résultats ne sont dévoilés qu'après la clôture et la publication officielle.
+        <a class="link-arrow" href="{% url 'awards:rules' %}" style="margin-left:.25rem">Lire le règlement {% icon "arrow-right" %}</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

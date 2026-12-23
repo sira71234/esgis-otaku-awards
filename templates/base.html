@@ -1,0 +1,43 @@
+{% load static ui %}<!DOCTYPE html>
+<html lang="fr" class="no-js">
+<head>
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}{{ edition.title }} — {{ edition.club_name }}{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}{{ edition.club_name }} présente les {{ edition.title }} : {{ total_nominees|default:"" }} nominés, 11 catégories, un vote ouvert à tous. Ta voix compte.{% endblock %}">
+  <meta name="theme-color" content="#5d1519">
+  <meta property="og:title" content="{% block og_title %}{{ edition.title }} — {{ edition.club_name }}{% endblock %}">
+  <meta property="og:description" content="{{ edition.tagline }}">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/logo-emblem-180.png' %}">
+  <link rel="preload" href="{% static 'fonts/anton-normal-400-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'fonts/jakarta-normal-400-800-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  {% block styles %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/public.css' %}">
+  <link rel="stylesheet" href="{% static 'css/pages.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}" data-vote-state="{{ vote_state }}">
+  <a class="skip-link" href="#main">Aller au contenu</a>
+
+  {% include "partials/messages.html" %}
+
+  {% block header %}{% include "partials/header.html" %}{% endblock %}
+
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block mobile_nav %}{% include "partials/mobile_nav.html" %}{% endblock %}
+  {% block footer %}{% include "partials/footer.html" %}{% endblock %}
+
+  <canvas class="confetti-canvas" data-confetti aria-hidden="true"></canvas>
+  <div class="toast-stack" data-toast-stack aria-live="polite" aria-atomic="false"></div>
+
+  <script src="{% static 'js/app.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

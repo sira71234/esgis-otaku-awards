@@ -1,0 +1,131 @@
+{% extends "dashboard/base.html" %}
+{% load ui %}
+
+{% block title %}Catégories & nominés — Coulisses {{ edition.year }}{% endblock %}
+
+{% block dash_content %}
+<div class="dash-page-intro">
+  <p class="dash-page-intro__text">
+    Gère les catégories et leurs nominés sans toucher au code. Une catégorie active doit compter entre 4 et 15 nominés pour apparaître au vote.
+  </p>
+  <div class="dash-actions">
+    <a class="btn btn--wine btn--sm" href="{% url 'dashboard:category_create' %}">{% icon "plus" %} Nouvelle catégorie</a>
+  </div>
+</div>
+
+<div class="kpi-grid kpi-grid--3" style="margin-bottom:1rem">
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon">{% icon "sparkles" %}</span>
+      <span class="pill pill--wine">Total</span>
+    </div>
+    <span class="kpi__label">Catégories</span>
+    <span class="kpi__value">{{ categories|length }}</span>
+    <span class="kpi__hint"><strong>{{ active_count }}</strong> active{{ active_count|pluralize }} · <strong>{{ ready_count }}</strong> prête{{ ready_count|pluralize }}</span>
+  </div>
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--vermilion">{% icon "image" %}</span>
+      <span class="pill pill--ok">Vivier</span>
+    </div>
+    <span class="kpi__label">Nominés au total</span>
+    <span class="kpi__value">{{ total_nominees }}</span>
+    <span class="kpi__hint">4 à 15 nominés par catégorie active</span>
+  </div>
+  <div class="kpi">
+    <div class="kpi__top">
+      <span class="kpi__icon kpi__icon--gold">{% icon "chart" %}</span>
+      <span class="pill pill--warn">Prêtes au vote</span>
+    </div>
+    <span class="kpi__label">Catégories complètes</span>
+    <span class="kpi__value">{{ ready_count }}<small>/ {{ categories|length }}</small></span>
+    <span class="kpi__hint">Les catégories incomplètes sont ignorées au vote</span>
+  </div>
+</div>
+
+<section class="dash-card">
+  <div class="dash-card__head">
+    <div>
+      <div class="dash-card__title">{% icon "sparkles" %} Liste des catégories</div>
+      <div class="dash-card__sub">Réordonne, modifie ou complète les nominés de chaque catégorie</div>
+    </div>
+    <a class="btn btn--outline btn--sm" href="{% url 'dashboard:category_create' %}">{% icon "plus" %} Ajouter</a>
+  </div>
+
+  {% if categories %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Catégorie</th>
+            <th>Famille</th>
+            <th>État</th>
+            <th>Nominés</th>
+            <th>Votes</th>
+            <th class="is-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for category in categories %}
+            <tr>
+              <td>
+                <div class="cat-admin-title">
+                  <span class="cat-admin-title__num">{{ forloop.counter|stringformat:"02d" }}</span>
+                  <span class="cat-admin-title__kanji kanji" aria-hidden="true">{{ category.kanji|default:category.group_kanji }}</span>
+                  <span class="cat-admin-title__body">
+                    <span class="cat-admin-title__name">{{ category.name }}</span>
+                    <span class="cat-admin-title__meta">/{{ category.slug }}/</span>
+                  </span>
+                </div>
+              </td>
+              <td class="is-nowrap">{{ category.group_label }}</td>
+              <td class="is-nowrap">
+                {% if category.is_active %}
+                  <span class="pill pill--ok">Active</span>
+                {% else %}
+                  <span class="pill pill--dark">Inactive</span>
+                {% endif %}
+                {% if not category.is_ready %}
+                  <span class="pill pill--warn" style="margin-left:.2rem">{{ category.readiness_label }}</span>
+                {% endif %}
+              </td>
+              <td class="is-nowrap">
+                <strong>{{ category.nominee_total }}</strong>
+                <span class="tiny muted">/ 4–15</span>
+              </td>
+              <td class="is-nowrap">{{ category.votes_total }}</td>
+              <td>
+                <div class="table-actions">
+                  <span class="order-btns">
+                    <form method="post" action="{% url 'dashboard:category_move' category.pk 'up' %}">
+                      {% csrf_token %}
+                      <button class="icon-action" type="submit" aria-label="Monter {{ category.name }}" title="Monter" {% if forloop.first %}disabled{% endif %}>{% icon "chevron-up" %}</button>
+                    </form>
+                    <form method="post" action="{% url 'dashboard:category_move' category.pk 'down' %}">
+                      {% csrf_token %}
+                      <button class="icon-action" type="submit" aria-label="Descendre {{ category.name }}" title="Descendre" {% if forloop.last %}disabled{% endif %}>{% icon "chevron-down" %}</button>
+                    </form>
+                  </span>
+                  <a class="icon-action" href="{% url 'dashboard:category_edit' category.pk %}" aria-label="Modifier {{ category.name }}" title="Modifier">{% icon "edit" %}</a>
+                  {% if category.is_active and category.is_ready %}
+                    <a class="icon-action" href="{{ category.get_absolute_url }}" target="_blank" rel="noopener" aria-label="Voir {{ category.name }} sur le site" title="Voir sur le site">{% icon "external" %}</a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="table-empty">
+      <div class="empty-state" style="padding:1rem 0; box-shadow:none; border:0; background:transparent">
+        <span class="empty-state__icon">{% icon "sparkles" %}</span>
+        <h3>Aucune catégorie</h3>
+        <p>Crée ta première catégorie puis ajoute-lui entre 4 et 15 nominés.</p>
+        <a class="btn btn--wine" href="{% url 'dashboard:category_create' %}">{% icon "plus" %} Nouvelle catégorie</a>
+      </div>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
