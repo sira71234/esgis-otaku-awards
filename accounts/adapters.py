@@ -1,10 +1,31 @@
+import logging
+
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 
 from .models import User
 
+logger = logging.getLogger(__name__)
+
 
 class OtakuSocialAccountAdapter(DefaultSocialAccountAdapter):
     """Populate our custom user model from Google profile data."""
+
+    def on_authentication_error(
+        self, request, provider, error=None, exception=None, extra_context=None
+    ):
+        logger.warning(
+            "Échec de connexion sociale provider=%s error=%s exception=%r",
+            getattr(provider, "id", provider),
+            error,
+            exception,
+        )
+        return super().on_authentication_error(
+            request,
+            provider,
+            error=error,
+            exception=exception,
+            extra_context=extra_context,
+        )
 
     def populate_user(self, request, sociallogin, data):
         user = super().populate_user(request, sociallogin, data)

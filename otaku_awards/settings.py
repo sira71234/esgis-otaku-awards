@@ -249,6 +249,10 @@ ACCOUNT_DEFAULT_HTTP_PROTOCOL = os.environ.get(
 )
 
 # ----- django-allauth (Google sign-in) -------------------------------------
+# Notre modèle User n'a pas de champ username : sans ce réglage, allauth
+# cherche un champ « username » et fait planter /accounts/signup/ (500).
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+ACCOUNT_USER_MODEL_EMAIL_FIELD = "email"
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*"]
 ACCOUNT_EMAIL_VERIFICATION = "none"

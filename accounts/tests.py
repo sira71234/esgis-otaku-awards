@@ -187,6 +187,19 @@ class VoterAuthTests(TestCase):
             role=User.Role.ADMIN,
         )
 
+    def test_allauth_signup_page_renders_without_username_field(self):
+        response = self.client.get("/accounts/signup/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="email"')
+        self.assertNotContains(response, 'name="username"')
+
+    def test_social_signup_form_works_with_email_only_user(self):
+        from allauth.socialaccount.forms import SignupForm
+        from allauth.socialaccount.models import SocialLogin
+
+        form = SignupForm(sociallogin=SocialLogin(user=User(email="nouveau@example.com")))
+        self.assertEqual(list(form.fields), ["email"])
+
     def test_login_page_links_to_demo_chooser_when_google_is_absent(self):
         response = self.client.get(reverse("accounts:voter_login") + "?next=/categories/")
         self.assertEqual(response.status_code, 200)
