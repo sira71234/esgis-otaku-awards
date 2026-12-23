@@ -76,6 +76,10 @@ SECURE_REFERRER_POLICY = os.environ.get("SECURE_REFERRER_POLICY", "same-origin")
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
+# Noms dédiés pour éviter toute collision avec d'autres applications Django
+# hébergées sur le même domaine parent (ex. PythonAnywhere).
+SESSION_COOKIE_NAME = "otaku_sessionid"
+CSRF_COOKIE_NAME = "otaku_csrftoken"
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -105,6 +109,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "accounts.middleware.BlockedUserMiddleware",
+    "accounts.middleware.AuthFlowMiddleware",
 ]
 
 ROOT_URLCONF = "otaku_awards.urls"

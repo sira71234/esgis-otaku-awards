@@ -1,4 +1,5 @@
-from urllib.parse import urlencode
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -199,6 +200,102 @@ class VoterAuthTests(TestCase):
 
         form = SignupForm(sociallogin=SocialLogin(user=User(email="nouveau@example.com")))
         self.assertEqual(list(form.fields), ["email"])
+
+    @override_settings(
+        GOOGLE_ENABLED=True,
+        DEMO_AUTH=False,
+        SOCIALACCOUNT_PROVIDERS={
+            "google": {
+                "APP": {"client_id": "test-client-id", "secret": "test-secret", "key": ""},
+                "SCOPE": ["profile", "email"],
+                "AUTH_PARAMS": {"access_type": "online"},
+                "OAUTH_PKCE_ENABLED": True,
+            }
+        },
+    )
+    def test_google_callback_creates_and_logs_in_new_voter(self):
+        start = self.client.get(reverse("accounts:voter_login"))
+        login_url = start.context["start_href"]
+        self.assertTrue(login_url.startswith("/accounts/google/login/"))
+        start = self.client.get(login_url)
+        location = start["Location"]
+        query = parse_qs(urlparse(location).query)
+        state = query["state"][0]
+        self.assertEqual(query["redirect_uri"][0], "http://testserver/accounts/google/login/callback/")
+
+        userinfo = {
+            "id": "google-sub-123",
+            "email": "nouveau.votant@example.com",
+            "verified_email": True,
+            "name": "Nouveau Votant",
+            "given_name": "Nouveau",
+            "family_name": "Votant",
+            "picture": "https://example.com/avatar.png",
+        }
+        with (
+            patch(
+                "allauth.socialaccount.providers.oauth2.client.OAuth2Client.get_access_token",
+                return_value={"access_token": "fake-token"},
+            ),
+            patch(
+                "allauth.socialaccount.providers.google.views.GoogleOAuth2Adapter._fetch_user_info",
+                return_value=userinfo,
+            ),
+        ):
+            callback = self.client.get(
+                reverse("google_callback"),
+                {"state": state, "code": "fake-code", "iss": "https://accounts.google.com"},
+            )
+
+        self.assertRedirects(callback, reverse("awards:ballot"), fetch_redirect_response=False)
+        voter = User.objects.get(email="nouveau.votant@example.com")
+        self.assertEqual(voter.role, User.Role.VOTER)
+        self.assertEqual(voter.display_name, "Nouveau Votant")
+        self.assertEqual(voter.socialaccount_set.get(provider="google").uid, "google-sub-123")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), voter.pk)
+
+    @override_settings(
+        GOOGLE_ENABLED=True,
+        DEMO_AUTH=False,
+        SOCIALACCOUNT_PROVIDERS={
+            "google": {
+                "APP": {"client_id": "test-client-id", "secret": "test-secret", "key": ""},
+                "SCOPE": ["profile", "email"],
+                "AUTH_PARAMS": {"access_type": "online"},
+                "OAUTH_PKCE_ENABLED": True,
+            }
+        },
+    )
+    def test_google_login_start_uses_dedicated_cookie_and_no_store(self):
+        response = self.client.get(reverse("google_login"), {"process": "login"})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertIn("otaku_sessionid", response.cookies)
+        self.assertNotIn("sessionid", response.cookies)
+
+    @override_settings(
+        GOOGLE_ENABLED=True,
+        DEMO_AUTH=False,
+        SOCIALACCOUNT_PROVIDERS={
+            "google": {
+                "APP": {"client_id": "test-client-id", "secret": "test-secret", "key": ""},
+                "SCOPE": ["profile", "email"],
+                "AUTH_PARAMS": {"access_type": "online"},
+                "OAUTH_PKCE_ENABLED": True,
+            }
+        },
+    )
+    def test_google_callback_without_state_logs_session_diagnostics(self):
+        with self.assertLogs("accounts.adapters", level="WARNING") as captured:
+            response = self.client.get(
+                reverse("google_callback"),
+                {"state": "unknown-state", "code": "fake-code"},
+            )
+        self.assertEqual(response.status_code, 401)
+        log_line = "\n".join(captured.output)
+        self.assertIn("state_known=False", log_line)
+        self.assertIn("session_cookie_present=False", log_line)
+        self.assertIn("has_code=True", log_line)
 
     def test_login_page_links_to_demo_chooser_when_google_is_absent(self):
         response = self.client.get(reverse("accounts:voter_login") + "?next=/categories/")
