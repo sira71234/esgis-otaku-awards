@@ -1,5 +1,7 @@
 Django==6.0.11
-django-allauth==65.23.3
+# L'extra [socialaccount] installe PyJWT[crypto], requis pour décoder
+# l'id_token Google au retour du callback OAuth (sinon erreur 500).
+django-allauth[socialaccount]==65.23.3
 gunicorn==23.0.0
 pillow==13.0.0
 psycopg[binary]>=3.2,<4

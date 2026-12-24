@@ -266,6 +266,72 @@ class VoterAuthTests(TestCase):
             }
         },
     )
+    def test_google_callback_with_id_token_creates_and_logs_in_new_voter(self):
+        """Reproduit la réponse réelle de Google, qui contient un id_token.
+
+        Sans PyJWT (installé par django-allauth[socialaccount]), allauth lève
+        ModuleNotFoundError au décodage de l'id_token, ce qui provoquait un 500
+        après consommation du state.
+        """
+        import jwt
+
+        start = self.client.get(reverse("accounts:voter_login"))
+        login_url = start.context["start_href"]
+        start = self.client.get(login_url)
+        location = start["Location"]
+        state = parse_qs(urlparse(location).query)["state"][0]
+
+        id_token = jwt.encode(
+            {
+                "iss": "https://accounts.google.com",
+                "aud": "test-client-id",
+                "sub": "google-sub-idtoken-456",
+                "email": "votant.idtoken@example.com",
+                "email_verified": True,
+                "name": "Votant IdToken",
+                "given_name": "Votant",
+                "family_name": "IdToken",
+                "picture": "https://example.com/idtoken-avatar.png",
+                "exp": 4102444800,
+            },
+            "unused-test-signing-key-at-least-32-bytes",
+            algorithm="HS256",
+        )
+        with (
+            patch(
+                "allauth.socialaccount.providers.oauth2.client.OAuth2Client.get_access_token",
+                return_value={"access_token": "fake-token", "id_token": id_token},
+            ),
+            patch(
+                "allauth.socialaccount.providers.google.views.GoogleOAuth2Adapter._fetch_user_info",
+                side_effect=AssertionError("id_token should avoid the userinfo call"),
+            ),
+        ):
+            callback = self.client.get(
+                reverse("google_callback"),
+                {"state": state, "code": "fake-code", "iss": "https://accounts.google.com"},
+            )
+
+        self.assertRedirects(callback, reverse("awards:ballot"), fetch_redirect_response=False)
+        voter = User.objects.get(email="votant.idtoken@example.com")
+        self.assertEqual(voter.role, User.Role.VOTER)
+        self.assertEqual(voter.display_name, "Votant IdToken")
+        self.assertEqual(voter.avatar_url, "https://example.com/idtoken-avatar.png")
+        self.assertEqual(voter.socialaccount_set.get(provider="google").uid, "google-sub-idtoken-456")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), voter.pk)
+
+    @override_settings(
+        GOOGLE_ENABLED=True,
+        DEMO_AUTH=False,
+        SOCIALACCOUNT_PROVIDERS={
+            "google": {
+                "APP": {"client_id": "test-client-id", "secret": "test-secret", "key": ""},
+                "SCOPE": ["profile", "email"],
+                "AUTH_PARAMS": {"access_type": "online"},
+                "OAUTH_PKCE_ENABLED": True,
+            }
+        },
+    )
     def test_google_login_start_uses_dedicated_cookie_and_no_store(self):
         response = self.client.get(reverse("google_login"), {"process": "login"})
         self.assertEqual(response.status_code, 302)
