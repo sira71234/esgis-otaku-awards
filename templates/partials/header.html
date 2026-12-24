@@ -24,14 +24,13 @@
       </span>
 
       {% if user.is_authenticated and user.is_admin_role %}
-        <a class="header-link" href="{% url 'dashboard:overview' %}">Coulisses</a>
-        <a class="user-chip" href="{% url 'dashboard:overview' %}" title="Espace organisateurs">
+        <span class="user-chip" title="Compte organisateur">
           <span class="avatar avatar--tone-1">{{ user.initials }}</span>
           <span class="user-chip__meta">
             <span class="user-chip__name">{{ user.short_name }}</span>
             <span class="user-chip__tag">{{ user.profile_label }}</span>
           </span>
-        </a>
+        </span>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
           <button class="icon-btn" type="submit" aria-label="Se déconnecter" title="Se déconnecter">{% icon "logout" %}</button>
@@ -80,7 +79,10 @@
           <strong>{{ user.display_name }}</strong>
           <div class="tiny muted">{{ user.profile_label }}</div>
         </div>
-        <a class="btn btn--wine btn--sm" href="{% url 'dashboard:overview' %}" style="margin-left:auto">Coulisses</a>
+        <form method="post" action="{% url 'accounts:logout' %}" style="margin-left:auto">
+          {% csrf_token %}
+          <button class="icon-btn" type="submit" aria-label="Se déconnecter">{% icon "logout" %}</button>
+        </form>
       {% elif user.is_authenticated and user.is_voter %}
         <span class="avatar avatar--tone-{{ user.id|avatar_tone }}">
           {% if user.avatar_url %}<img src="{{ user.avatar_url }}" alt="">{% else %}{{ user.initials }}{% endif %}

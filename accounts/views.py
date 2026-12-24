@@ -1,4 +1,4 @@
-from urllib.parse import urlencode
+from urllib.parse import unquote, urlencode, urlparse
 
 from django.conf import settings
 from django.contrib import messages
@@ -35,11 +35,28 @@ def _pending_invite(request):
     return ClubInvite.objects.filter(code=code, is_active=True).first()
 
 
+def _extract_club_code(raw_code):
+    """Accept either the raw invitation code or a full club link pasted by a voter."""
+    code = (raw_code or "").strip()
+    if not code:
+        return ""
+    if "/" in code:
+        parsed = urlparse(code if "://" in code else f"//{code}")
+        segments = [unquote(segment) for segment in parsed.path.split("/") if segment]
+        if "rejoindre" in segments:
+            index = segments.index("rejoindre")
+            if index + 1 < len(segments):
+                return segments[index + 1].strip()
+        if segments:
+            return segments[-1].strip()
+    return code
+
+
 def voter_login(request):
     next_url = safe_next(request, reverse("awards:ballot"))
     if request.user.is_authenticated:
         if request.user.is_admin_role:
-            return redirect("dashboard:overview")
+            return redirect("awards:home")
         if request.user.is_voter:
             return redirect(next_url)
     if settings.GOOGLE_ENABLED:
@@ -81,7 +98,7 @@ def demo_login(request):
             user = User.objects.filter(email__iexact=entered_email).first()
             if user is not None:
                 if not user.is_voter:
-                    error = "Cette adresse appartient à un compte organisateur. Utilise l'espace organisateurs."
+                    error = "Cette adresse appartient à un compte organisateur et ne peut pas voter."
                 elif user.is_blocked or not user.is_active:
                     error = "Ce compte est bloqué. Contacte un organisateur du club."
             else:
@@ -126,13 +143,7 @@ def demo_login(request):
     )
 
 
-def club_invite(request, code):
-    invite = ClubInvite.objects.filter(code=code, is_active=True).first()
-    if invite is None:
-        messages.error(request, "Ce lien du club est invalide ou a expiré. Demande le bon lien à un organisateur.")
-        return redirect("awards:home")
-
-    next_url = safe_next(request, reverse("awards:ballot"))
+def _save_invite_and_promote(request, invite, next_url, success_message, already_message):
     request.session[SESSION_INVITE_KEY] = invite.code
     request.session[SESSION_INVITE_NEXT_KEY] = next_url
 
@@ -140,21 +151,58 @@ def club_invite(request, code):
         if request.user.is_voter:
             promoted = apply_club_invite(request, request.user, code=invite.code)
             if promoted:
-                messages.success(
-                    request,
-                    "Bienvenue au club ! Ton profil de votant·e interne est activé.",
-                )
+                messages.success(request, success_message)
             else:
-                messages.info(request, "Tu es déjà votant·e interne. Ton profil est bien à jour.")
+                messages.info(request, already_message)
             return redirect(next_url)
-        messages.info(request, "Le lien du club s'adresse aux votants. Tu es déjà organisateur·rice.")
-        return redirect("dashboard:overview")
+        messages.info(request, "Ce code ou lien du club s'adresse aux votants. Ce compte est organisateur.")
+        return redirect("awards:home")
 
     messages.info(
         request,
-        "Lien du club reconnu ! Connecte-toi avec Google pour activer ton profil de votant·e interne.",
+        "Code du club reconnu ! Connecte-toi avec Google pour activer ton profil de votant·e interne.",
     )
     return redirect(voter_login_url(next_url))
+
+
+def club_invite(request, code):
+    invite = ClubInvite.objects.filter(code=code, is_active=True).first()
+    if invite is None:
+        messages.error(request, "Ce lien du club est invalide ou a expiré. Demande le bon lien à un organisateur.")
+        return redirect("awards:home")
+
+    next_url = safe_next(request, reverse("awards:ballot"))
+    return _save_invite_and_promote(
+        request,
+        invite,
+        next_url,
+        "Bienvenue au club ! Ton profil de votant·e interne est activé.",
+        "Tu es déjà votant·e interne. Ton profil est bien à jour.",
+    )
+
+
+@require_POST
+def club_code(request):
+    """Let a voter enter the club invitation code from the login or ballot page."""
+    next_url = safe_next(request, reverse("awards:ballot"))
+    code = _extract_club_code(request.POST.get("code"))
+    invite = ClubInvite.objects.filter(code=code, is_active=True).first() if code else None
+    if invite is None:
+        messages.error(
+            request,
+            "Ce code du club est invalide ou expiré. Vérifie le code ou le lien partagé par un organisateur.",
+        )
+        if request.user.is_authenticated and request.user.is_voter:
+            return redirect("awards:ballot")
+        return redirect(voter_login_url(next_url))
+
+    return _save_invite_and_promote(
+        request,
+        invite,
+        next_url,
+        "Bienvenue au club ! Ton profil de votant·e interne est activé.",
+        "Tu es déjà votant·e interne. Ton profil est bien à jour.",
+    )
 
 
 @require_POST

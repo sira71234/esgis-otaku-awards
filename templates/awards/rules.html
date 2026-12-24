@@ -42,7 +42,7 @@
             </p>
             <ul>
               <li><strong>Votant·e externe</strong> : tout compte créé par la connexion Google classique.</li>
-              <li><strong>Votant·e interne</strong> : compte ayant rejoint le club via le lien secret officiel. Le profil interne est attribué ou corrigé par les organisateurs.</li>
+              <li><strong>Votant·e interne</strong> : compte ayant saisi le code d'invitation du club (ou utilisé le lien secret officiel) sur la page de connexion avant Google, ou depuis « Mon bulletin » après connexion. Un compte externe existant qui saisit le code passe immédiatement en interne. Le profil interne est attribué ou corrigé par les organisateurs.</li>
             </ul>
           </div>
         </article>
@@ -173,7 +173,6 @@
             <a href="{% url 'awards:categories' %}">Voir les catégories {% icon "arrow-right" %}</a>
             <a href="{% url 'awards:ballot' %}">Mon bulletin {% icon "arrow-right" %}</a>
             <a href="{% url 'awards:results' %}">Le palmarès {% icon "arrow-right" %}</a>
-            <a href="{% url 'dashboard:login' %}">Espace organisateurs {% icon "arrow-right" %}</a>
           </div>
         </div>
       </aside>

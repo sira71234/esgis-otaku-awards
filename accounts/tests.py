@@ -131,12 +131,98 @@ class ClubInviteTests(TestCase):
         self.internal.refresh_from_db()
         self.assertTrue(self.internal.is_internal)
 
-    def test_admin_visiting_link_goes_to_dashboard(self):
+    def test_admin_visiting_link_stays_on_public_home_without_admin_link(self):
         self.client.force_login(self.admin)
-        response = self.client.get(self.invite_url())
-        self.assertRedirects(response, reverse("dashboard:overview"), fetch_redirect_response=False)
+        response = self.client.get(self.invite_url(), follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.redirect_chain[-1][0], reverse("awards:home"))
+        self.assertNotContains(response, reverse("dashboard:overview"))
+        self.assertNotContains(response, reverse("dashboard:login"))
         self.admin.refresh_from_db()
         self.assertFalse(self.admin.is_internal)
+
+    def test_code_entry_before_login_promotes_new_account(self):
+        login_url = reverse("accounts:voter_login")
+        response = self.client.get(login_url)
+        self.assertContains(response, reverse("accounts:club_code"))
+        self.assertContains(response, 'name="code"')
+
+        response = self.client.post(
+            reverse("accounts:club_code"),
+            {"code": self.invite.code, "next": reverse("awards:ballot")},
+        )
+        self.assertRedirects(
+            response,
+            login_url + "?" + urlencode({"next": reverse("awards:ballot")}),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(self.client.session.get("club_invite_code"), self.invite.code)
+
+        response = self.client.post(
+            reverse("accounts:demo_login"),
+            {"email": "membre.code@example.com", "display_name": "Membre Code"},
+        )
+        self.assertRedirects(response, reverse("awards:ballot"), fetch_redirect_response=False)
+        created = User.objects.get(email="membre.code@example.com")
+        self.assertTrue(created.is_internal)
+        self.assertEqual(created.role, User.Role.VOTER)
+
+    def test_code_entry_accepts_full_club_link(self):
+        full_link = f"https://sira.pythonanywhere.com{self.invite_url()}"
+        response = self.client.post(
+            reverse("accounts:club_code"),
+            {"code": full_link, "next": reverse("awards:ballot")},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session.get("club_invite_code"), self.invite.code)
+
+    def test_logged_in_external_enters_code_from_ballot_page(self):
+        self.client.force_login(self.external)
+        response = self.client.get(reverse("awards:ballot"))
+        self.assertContains(response, reverse("accounts:club_code"))
+        self.assertContains(response, "votant·e interne")
+
+        response = self.client.post(
+            reverse("accounts:club_code"),
+            {"code": self.invite.code, "next": reverse("awards:ballot")},
+        )
+        self.assertRedirects(response, reverse("awards:ballot"), fetch_redirect_response=False)
+        self.external.refresh_from_db()
+        self.assertTrue(self.external.is_internal)
+        self.assertNotIn("club_invite_code", self.client.session)
+
+    def test_invalid_code_is_rejected_publicly(self):
+        response = self.client.post(
+            reverse("accounts:club_code"),
+            {"code": "MAUVAIS-CODE", "next": reverse("awards:ballot")},
+        )
+        self.assertRedirects(
+            response,
+            reverse("accounts:voter_login") + "?" + urlencode({"next": reverse("awards:ballot")}),
+            fetch_redirect_response=False,
+        )
+        self.assertNotIn("club_invite_code", self.client.session)
+
+        self.client.force_login(self.external)
+        response = self.client.post(
+            reverse("accounts:club_code"), {"code": "MAUVAIS-CODE"}
+        )
+        self.assertRedirects(response, reverse("awards:ballot"), fetch_redirect_response=False)
+        self.external.refresh_from_db()
+        self.assertFalse(self.external.is_internal)
+
+    def test_admin_code_entry_redirects_to_public_home(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("accounts:club_code"), {"code": self.invite.code}
+        )
+        self.assertRedirects(response, reverse("awards:home"), fetch_redirect_response=False)
+        self.admin.refresh_from_db()
+        self.assertFalse(self.admin.is_internal)
+
+    def test_code_entry_requires_post(self):
+        response = self.client.get(reverse("accounts:club_code"))
+        self.assertEqual(response.status_code, 405)
 
     def test_invalid_or_inactive_link_is_rejected(self):
         response = self.client.get(self.invite_url("UNKNOWN-CODE"))
@@ -388,10 +474,10 @@ class VoterAuthTests(TestCase):
         response = self.client.get(reverse("accounts:voter_login") + "?next=/categories/")
         self.assertRedirects(response, "/categories/", fetch_redirect_response=False)
 
-    def test_authenticated_admin_visiting_voter_login_goes_to_dashboard(self):
+    def test_authenticated_admin_visiting_voter_login_stays_public(self):
         self.client.force_login(self.admin)
         response = self.client.get(reverse("accounts:voter_login"))
-        self.assertRedirects(response, reverse("dashboard:overview"), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse("awards:home"), fetch_redirect_response=False)
 
     def test_demo_login_requires_valid_email(self):
         response = self.client.post(reverse("accounts:demo_login"), {"email": "pas-un-email"})

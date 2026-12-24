@@ -74,6 +74,23 @@
       </div>
     {% endif %}
 
+    {% if not user.is_internal %}
+      <div class="club-code-card">
+        <span class="club-code-card__icon">{% icon "sparkles" %}</span>
+        <div class="club-code-card__body">
+          <h2>Tu es membre du {{ edition.club_name }} ?</h2>
+          <p>Entre le code d'invitation du club pour activer ton profil de <strong>votant·e interne</strong>. Ton bulletin et tes classements actuels sont conservés.</p>
+          <form class="club-code-form" method="post" action="{% url 'accounts:club_code' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'awards:ballot' %}">
+            <label class="sr-only" for="club-code-ballot">Code d'invitation du club</label>
+            <input class="field-input" id="club-code-ballot" name="code" type="text" required placeholder="Colle le code ou le lien du club" autocomplete="off">
+            <button class="btn btn--wine btn--sm" type="submit">{% icon "check" %} Activer mon profil interne</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+
     {% if not can_vote_now %}
       {% if is_vote_upcoming %}
         <div class="notice notice--warn" style="margin-bottom:1.1rem; align-items:center; flex-wrap:wrap">

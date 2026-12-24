@@ -69,8 +69,7 @@
       {% if admin_viewer %}
         <div class="notice notice--wine" style="align-items:center; flex-wrap:wrap">
           {% icon "shield" %}
-          <div style="flex:1; min-width:200px"><strong>Tu es en mode organisateur.</strong> Seuls les comptes votants peuvent voter. Les scores sont dans ton espace.</div>
-          <a class="btn btn--wine btn--sm" href="{% url 'dashboard:overview' %}">Coulisses {% icon "arrow-right" %}</a>
+          <div style="flex:1; min-width:200px"><strong>Tu es en mode organisateur.</strong> Seuls les comptes votants peuvent voter et enregistrer un classement.</div>
         </div>
       {% endif %}
 

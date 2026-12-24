@@ -725,11 +725,40 @@ class PublicPagesTests(TestCase):
         self.assertContains(response, self.nominees[2].name)
         self.assertContains(response, "1 autre")
 
-    def test_admin_ballot_redirects_to_dashboard(self):
+    def test_admin_ballot_redirects_to_public_home(self):
         admin = create_user("admin@example.com", role=User.Role.ADMIN)
         self.client.force_login(admin)
         response = self.client.get(reverse("awards:ballot"))
-        self.assertRedirects(response, reverse("dashboard:overview"), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse("awards:home"), fetch_redirect_response=False)
+
+    def test_public_pages_never_link_to_admin_space(self):
+        admin = create_user("admin@example.com", role=User.Role.ADMIN)
+        public_urls = [
+            reverse("awards:home"),
+            reverse("awards:categories"),
+            reverse("awards:category", kwargs={"slug": self.category.slug}),
+            reverse("awards:ballot"),
+            reverse("awards:results"),
+            reverse("awards:rules"),
+            reverse("accounts:voter_login"),
+            reverse("accounts:demo_login"),
+        ]
+        admin_urls = [
+            reverse("dashboard:login"),
+            reverse("dashboard:overview"),
+            "/espace-organisateurs/",
+        ]
+        for actor in (None, self.voter, admin):
+            if actor is None:
+                self.client.logout()
+            else:
+                self.client.force_login(actor)
+            for url in public_urls:
+                response = self.client.get(url, follow=True)
+                self.assertEqual(response.status_code, 200, f"{url} for {actor}")
+                html = response.content.decode()
+                for admin_url in admin_urls:
+                    self.assertNotIn(admin_url, html, f"{url} leaks {admin_url} for {actor}")
 
     def test_vote_page_disabled_outside_window(self):
         set_edition(timedelta(days=1), timedelta(days=2))

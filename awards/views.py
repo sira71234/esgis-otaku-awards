@@ -321,8 +321,8 @@ def vote_submit(request, slug):
 @login_required
 def ballot(request):
     if not request.user.is_voter:
-        messages.info(request, "Les organisateurs ne votent pas. Ton espace est le tableau de bord.")
-        return redirect("dashboard:overview" if request.user.is_admin_role else "awards:home")
+        messages.info(request, "Les organisateurs ne votent pas. Reviens sur le site public pour consulter les catégories.")
+        return redirect("awards:home")
 
     now = timezone.now()
     edition = Edition.load()

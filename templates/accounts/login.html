@@ -26,7 +26,7 @@
       <div class="auth-aside__points">
         <div class="auth-aside__point">{% icon "check-circle" %} <span>Un classement par catégorie, modifiable jusqu'à la clôture.</span></div>
         <div class="auth-aside__point">{% icon "check-circle" %} <span>Classe au minimum un top 5 (ou tous les nominés si la catégorie en compte moins).</span></div>
-        <div class="auth-aside__point">{% icon "check-circle" %} <span>Lien du club ? Ton profil passe automatiquement en votant·e interne.</span></div>
+        <div class="auth-aside__point">{% icon "check-circle" %} <span>Membre du club ? Saisis le code d'invitation avant ou après ta connexion pour passer en votant·e interne.</span></div>
         <div class="auth-aside__point">{% icon "check-circle" %} <span>Ton bulletin reste secret : personne ne voit ton classement.</span></div>
       </div>
     </div>
@@ -37,7 +37,6 @@
   <div class="auth-main">
     <div class="auth-topbar">
       <a class="auth-topbar__back" href="{% url 'awards:home' %}">{% icon "arrow-left" %} Retour au site</a>
-      <a class="auth-topbar__back" href="{% url 'dashboard:login' %}">{% icon "shield" %} Espace organisateurs</a>
     </div>
 
     <div class="auth-card">
@@ -54,7 +53,22 @@
       {% if pending_invite %}
         <div class="auth-note auth-note--club" style="margin-top:1.1rem">
           {% icon "sparkles" %}
-          <div><strong>Lien du club détecté !</strong> Connecte-toi pour activer ton profil de votant·e interne.</div>
+          <div><strong>Code du club enregistré !</strong> Connecte-toi avec Google pour activer ton profil de votant·e interne.</div>
+        </div>
+      {% else %}
+        <div class="club-code-box">
+          <div class="club-code-box__head">{% icon "sparkles" %} Tu es membre du club ?</div>
+          <p>
+            Saisis le code d'invitation remis par les organisateurs <strong>avant</strong> de te connecter avec Google :
+            ton compte sera créé ou mis à niveau en <strong>votant·e interne</strong>. Tu peux aussi l'entrer plus tard depuis ton bulletin.
+          </p>
+          <form class="club-code-form" method="post" action="{% url 'accounts:club_code' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            <label class="sr-only" for="club-code-login">Code d'invitation du club</label>
+            <input class="field-input" id="club-code-login" name="code" type="text" required placeholder="Code du club ou lien reçu" autocomplete="off">
+            <button class="btn btn--wine btn--sm" type="submit">{% icon "check" %} Valider</button>
+          </form>
         </div>
       {% endif %}
 
@@ -83,12 +97,7 @@
         {% endif %}
       </div>
 
-      <div class="auth-divider">Tu es organisateur ?</div>
-      <p class="tiny muted" style="text-align:center">
-        L'accès aux coulisses utilise un e-mail et un mot de passe.
-        <a class="link-arrow" href="{% url 'dashboard:login' %}" style="font-size:.8rem">Connexion organisateurs {% icon "arrow-right" %}</a>
-      </p>
-
+      <div class="auth-divider">À découvrir</div>
       <div class="auth-card__links">
         <a class="auth-card__link" href="{% url 'awards:categories' %}"><span>Découvrir les catégories et les nominés</span><span>Voir {% icon "arrow-up-right" %}</span></a>
         <a class="auth-card__link" href="{% url 'awards:rules' %}"><span>Comment fonctionne le vote ?</span><span>Règlement {% icon "arrow-up-right" %}</span></a>

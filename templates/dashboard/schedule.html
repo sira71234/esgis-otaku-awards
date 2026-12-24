@@ -151,13 +151,18 @@
         {% if invite %}
           <div class="link-box">
             <span class="link-box__url" data-copy-source>{{ invite_url }}</span>
-            <button class="btn btn--wine btn--sm" type="button" data-copy="{{ invite_url }}">{% icon "copy" %} Copier</button>
+            <button class="btn btn--wine btn--sm" type="button" data-copy="{{ invite_url }}">{% icon "copy" %} Copier le lien</button>
             <a class="btn btn--outline btn--sm" href="{{ invite_url }}" target="_blank" rel="noopener">{% icon "external" %} Tester</a>
+          </div>
+          <p class="tiny muted" style="margin:.85rem 0 .35rem"><strong>Code à saisir :</strong></p>
+          <div class="link-box">
+            <span class="link-box__url" data-copy-source>{{ invite.code }}</span>
+            <button class="btn btn--outline btn--sm" type="button" data-copy="{{ invite.code }}">{% icon "copy" %} Copier le code</button>
           </div>
           <div class="form-hint-box" style="margin-top:.75rem">
             {% icon "info" %}
             <div>
-              Tout visiteur qui passe par ce lien avant de se connecter devient votant·e interne. Un compte externe existant qui visite le lien est mis à niveau en interne. Le lien créé le {{ invite.created_at|date:"j F Y à H:i" }} reste valable jusqu'à sa régénération.
+              Les membres peuvent utiliser le lien complet ou saisir le code sur la page de connexion votant (avant Google) ou depuis leur bulletin après connexion. Un compte externe existant qui saisit le code passe immédiatement en interne. Le lien créé le {{ invite.created_at|date:"j F Y à H:i" }} reste valable jusqu'à sa régénération.
             </div>
           </div>
         {% else %}

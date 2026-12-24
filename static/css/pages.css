@@ -916,6 +916,124 @@
   text-align: center;
 }
 
+/* ----- Club invitation code entry ----------------------------------------- */
+.club-code-box {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1.1rem;
+  padding: 0.9rem 0.95rem;
+  border-radius: 16px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+}
+
+.club-code-box__head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--wine);
+}
+
+.club-code-box__head .icon {
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--vermilion);
+  flex: none;
+}
+
+.club-code-box p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.club-code-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.club-code-form .field-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.62rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.club-code-form .btn {
+  flex: none;
+  min-height: 44px;
+}
+
+.club-code-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  box-shadow: 0 2px 0 rgba(30, 22, 20, 0.05);
+}
+
+.club-code-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--gold-soft);
+  color: #8a5b08;
+}
+
+.club-code-card__icon .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.club-code-card__body {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.club-code-card__body h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.15rem;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--wine);
+}
+
+.club-code-card__body p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 479px) {
+  .club-code-card {
+    grid-template-columns: 1fr;
+  }
+
+  .club-code-card__icon {
+    width: 38px;
+    height: 38px;
+  }
+}
+
 /* ----- Demo Google chooser ------------------------------------------------- */
 .demo-page {
   min-height: 100vh;

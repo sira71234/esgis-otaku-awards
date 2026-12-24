@@ -77,15 +77,16 @@ une première connexion Google. Les comptes organisateurs ne peuvent pas être c
 
 - La connexion votant·e se fait via **Google** (django-allauth) ou, à défaut de clés Google, via le sélecteur local de démonstration.
 - En cliquant sur « Voter » en étant déconnecté·e, on passe par la connexion puis on revient directement à la catégorie ou au bulletin demandé (`?next=`).
-- La connexion des organisateurs est une page séparée **e-mail + mot de passe** : `/espace-organisateurs/connexion/`.
+- La connexion des organisateurs est une page séparée **e-mail + mot de passe** : `/espace-organisateurs/connexion/`. Aucun lien vers cet espace n'est présent dans l'interface publique ; un administrateur connecté qui revient sur le site public reste dans l'interface publique sans raccourci vers les coulisses.
 - Un compte bloqué est déconnecté immédiatement par middleware et ne peut plus voter ni se reconnecter.
 
-### Lien club
+### Lien et code club
 
 - `/rejoindre/<code>/` enregistre le lien en session et redirige vers la connexion si besoin ; à la connexion, le votant passe **interne**.
-- Si un votant externe déjà connecté ouvre le lien, il est promu immédiatement.
-- Un lien inactif ou inconnu renvoie vers l'accueil avec un message.
-- Le super admin peut régénérer le lien : l'ancien devient invalide instantanément.
+- `/rejoindre/` (POST) accepte aussi la saisie directe du **code** ou du lien complet : sur `/connexion/` avant la connexion Google, ou depuis `/voter/` (« Mon bulletin ») pour un votant externe déjà connecté.
+- Si un votant externe déjà connecté saisit le code ou ouvre le lien, il est promu immédiatement ; son bulletin existant est conservé.
+- Un lien ou code inactif/inconnu renvoie vers la page publique avec un message.
+- Le super admin peut régénérer le lien : l'ancien devient invalide instantanément. Les coulisses affichent le lien complet et le code à saisir.
 
 ### Vote par classement
 
@@ -143,6 +144,7 @@ Exemple : 50 % interne et 20 % externe donnent `0,65 × 50 + 0,35 × 20 = 39,5 %
 | `/connexion/` | Connexion votant·e (Google ou démo) |
 | `/connexion/google-demo/` | Sélecteur de comptes local (si `DEMO_AUTH` actif et Google non configuré) |
 | `/rejoindre/<code>/` | Lien secret du club |
+| `/rejoindre/` | Saisie du code ou du lien club (POST) |
 | `/deconnexion/` | Déconnexion (POST) |
 | `/healthz/`, `/health/` | Sonde de santé (statut JSON + vérification base de données) |
 
